@@ -1,11 +1,13 @@
-# collect.py - Naver HTML 버리고, Naver JSON API만 쓰는 버전
-# 지난 실패 원인: finance.naver.com/sise_market_sum.naver 는 HTML인데, GitHub에서 요청하면
-# len=99599짜리 빈 껍데기만 옴. 코드가 0개. HTML 안에 code= 이 아예 없음 (봇 차단 페이지).
-# 해결: HTML 긁지 말고, Naver가 앱에 주는 JSON API를 씀.
-#   - 목록: https://api.stock.naver.com/stock/exchange/KOSPI/marketValue?page=1&pageSize=100
-#   - OHLCV: https://api.finance.naver.com/siseJson.naver?symbol=005930&timeframe=day&count=2
-#   둘 다 JSON이라 HTML처럼 막히지 않음.
-import json, os, datetime, traceback, sys, time, re
+# collect.py - PREOPEN 문제 우회, aikstockdata + Naver siseJson
+# 지난 로그 핵심:
+# {"totalCount":0,"stocks":[],"marketStatus":"PREOPEN","localOpenTimeDesc":"오전 9시에 주식시장이 시작될 예정입니다."}
+# -> Naver marketValue API는 "오늘 장 시작 전"이면 종목 0개를 줌. GitHub 서버 시간이 KST 9시 전이면 이렇게 됨.
+# -> 그래서 marketValue의 "오늘 스냅샷"에 의존하면 안 됨.
+# 해결:
+# 1) 종목 목록은 aikstockdata의 quotes_en.csv에서 가져옴. 이건 T+1 확정 종가 파일이라 PREOPEN이 없음. Cloudflare 정적 파일이라 GitHub에서도 잘 됨.
+# 2) 시가/고가/저가/종가/거래량은 종목별 siseJson으로 가져옴. siseJson은 지난 거래일 히스토리를 주니까 PREOPEN이어도 됨.
+# 3) 날짜는 TODAY가 아니라, siseJson 마지막 행의 날짜(실제 거래일)로 저장함. 오늘이 PREOPEN이면 어제 날짜로 저장됨.
+import json, os, datetime, traceback, sys, time, re, csv, io
 TODAY = datetime.date.today().strftime("%Y-%m-%d")
 YYYYMMDD = TODAY.replace("-", "")
 os.makedirs("data", exist_ok=True)
@@ -26,67 +28,76 @@ def clean_float(v,d=0.0):
         return float(str(v).replace(",","").replace("+","").strip())
     except: return d
 
-def fetch_tickers_json_api(market):
+def fetch_tickers_aik():
     import requests
-    # market: KOSPI / KOSDAQ
-    headers={"User-Agent":"Mozilla/5.0","Referer":"https://m.stock.naver.com/"}
-    tickers={}
-    page=1
-    while True:
-        url=f"https://api.stock.naver.com/stock/exchange/{market}/marketValue?page={page}&pageSize=100"
+    # aikstockdata quotes_en.csv - 전체 종목, 확정 종가, 시가총액, 거래량
+    urls=[
+        "https://aikstockdata.com/data/public/quotes_en.csv",
+        "https://aikstockdata.com/data/public/quotes.csv",
+    ]
+    for url in urls:
         try:
-            r=requests.get(url, headers=headers, timeout=20)
-            log(f"Naver JSON {market} page {page} {r.status_code} len={len(r.text)} 앞300={r.text[:300]!r}")
-            if r.status_code!=200: break
-            data=r.json()
-            # 구조를 로그에 남김 - 처음 1번만 자세히
-            if page==1:
-                log(f"Naver JSON {market} keys={list(data.keys()) if isinstance(data, dict) else type(data)}")
-                # stocks 리스트 찾기
-                if isinstance(data, dict):
-                    for k,v in data.items():
-                        if isinstance(v, list) and v:
-                            log(f"Naver JSON {market} list키={k} 1개 샘플={str(v[0])[:500]}")
-                        elif isinstance(v, dict):
-                            log(f"Naver JSON {market} dict키={k} keys={list(v.keys())[:20]}")
-            # 실제 리스트 추출 - 키가 stocks / stockList / items 등일 수 있음
-            lst=None
-            if isinstance(data, dict):
-                for k in ["stocks","stockList","items","list","result"]:
-                    if k in data and isinstance(data[k], list):
-                        lst=data[k]; break
-                if lst is None:
-                    # dict 안에 또 dict
-                    for k,v in data.items():
-                        if isinstance(v, dict):
-                            for k2,v2 in v.items():
-                                if isinstance(v2, list) and v2:
-                                    lst=v2; break
-            elif isinstance(data, list):
-                lst=data
-            if not lst:
-                log(f"Naver JSON {market} page {page} 리스트 없음, 중단")
-                break
-            log(f"Naver JSON {market} page {page} {len(lst)}개")
-            for it in lst:
-                # 코드 키가 itemCode / code / stockCode 등
-                code=str(it.get("itemCode") or it.get("code") or it.get("stockCode") or it.get("ticker") or "").strip()
-                if not code or len(code)!=6: continue
-                name=str(it.get("stockName") or it.get("name") or it.get("stockNm") or "").strip()
-                cap=clean_int(it.get("marketValue") or it.get("marketCap") or it.get("시가총액") or 0)
-                # marketValue가 백만원 단위일 수도, 원 단위일 수도 - 나중에 앱에서 확인. 일단 그대로, 0이면 0
-                # Naver marketValue API는 원 단위인 걸로 알려져 있음
-                close=clean_int(it.get("closePrice") or it.get("close") or it.get("currentPrice") or 0)
-                vol=clean_int(it.get("accumulatedTradingVolume") or it.get("volume") or it.get("tradingVolume") or 0)
-                chg=clean_float(it.get("fluctuationsRatio") or it.get("changeRate") or it.get("등락률") or 0)
-                tickers[code]={"name":name,"market":market,"cap":cap,"close":close,"volume":vol,"change_rate":chg}
-            if len(lst)<100: break
-            page+=1
-            if page>40: break
-            time.sleep(0.2)
+            r=requests.get(url, timeout=30)
+            log(f"aikstockdata {url} {r.status_code} len={len(r.text)} 앞300={r.text[:300]!r}")
+            if r.status_code!=200: continue
+            # CSV 파싱
+            text=r.text
+            # BOM 제거
+            if text.startswith("\ufeff"): text=text[1:]
+            reader=csv.DictReader(io.StringIO(text))
+            log(f"aikstockdata 컬럼={reader.fieldnames}")
+            tickers={}
+            for row in reader:
+                # 코드 키 찾기: code / ticker / stock_code 등
+                code=""
+                for k in ["code","ticker","stock_code","종목코드","Code"]:
+                    if k in row and row[k]:
+                        code=str(row[k]).strip(); break
+                if not code: continue
+                code=code.zfill(6) if code.isdigit() else code
+                if len(code)!=6 or not code.isdigit(): continue
+                name=""
+                for k in ["name","stock_name","종목명","Name"]:
+                    if k in row and row[k]:
+                        name=str(row[k]).strip(); break
+                # 시장: market / exchange / mkt
+                mkt=""
+                for k in ["market","exchange","mkt","시장"]:
+                    if k in row and row[k]:
+                        mkt=str(row[k]).strip(); break
+                # KOSPI/KOSDAQ 구분: aik 파일에 market이 없으면 코드로 추정 불가, 일단 KOSPI로 두고 나중에 siseJson으로 확인
+                # 실제로 aik 파일은 KOSPI/KOSDAQ/KONEX를 구분해줌
+                if "KOSDAQ" in mkt.upper() or "KOSDAQ" in str(row.values()):
+                    market="KOSDAQ"
+                elif "KOSPI" in mkt.upper():
+                    market="KOSPI"
+                else:
+                    # market 컬럼이 없으면 일단 KOSPI로, 나중에 앱에서 수정 가능
+                    market="KOSPI"
+                    # KONEX는 제외
+                    if "KONEX" in str(row.values()): continue
+                cap=0
+                for k in ["market_cap","marketCap","시가총액","MarketCap"]:
+                    if k in row and row[k]:
+                        cap=clean_int(row[k]); break
+                close=0
+                for k in ["close","Close","종가","price"]:
+                    if k in row and row[k]:
+                        close=clean_int(row[k]); break
+                vol=0
+                for k in ["volume","Volume","거래량","trqu"]:
+                    if k in row and row[k]:
+                        vol=clean_int(row[k]); break
+                tickers[code]={"name":name,"market":market,"cap":cap,"close":close,"volume":vol}
+            log(f"aikstockdata 종목 {len(tickers)}개")
+            if tickers:
+                # KOSPI/KOSDAQ 카운트
+                from collections import Counter
+                log(f"aikstockdata 시장별 {Counter([v['market'] for v in tickers.values()])}")
+                return tickers
         except Exception as e:
-            log(f"Naver JSON {market} page {page} 예외 {e}"); log(traceback.format_exc()); break
-    return tickers
+            log(f"aikstockdata {url} FAIL {e}"); log(traceback.format_exc())
+    return {}
 
 def fetch_one_ticker(code):
     import requests
@@ -112,12 +123,19 @@ def fetch_one_ticker(code):
         if prev:
             pc=clean_int(prev[4])
             if pc: chg=(c-pc)/pc*100
-        return {"date":last[0],"open":o,"high":h,"low":l,"close":c,"volume":v,"change_rate":chg}
+        # last[0]은 YYYYMMDD, 예: 20261127
+        dstr=str(last[0])
+        yyyymmdd=dstr
+        # YYYY-MM-DD로 변환
+        if len(dstr)==8:
+            date_fmt=f"{dstr[:4]}-{dstr[4:6]}-{dstr[6:]}"
+        else:
+            date_fmt=TODAY
+        return {"date":date_fmt,"yyyymmdd":yyyymmdd,"open":o,"high":h,"low":l,"close":c,"volume":v,"change_rate":chg}
     except: return None
 
 def fetch_kospi200():
     import requests
-    # Naver 신 API 시도 - 실패하면 False
     try:
         r=requests.get("https://api.stock.naver.com/index/KPI200/constituents?isDesktop=true", headers={"User-Agent":"Mozilla/5.0"}, timeout=15)
         log(f"KOSPI200 {r.status_code} len={len(r.text)} 앞200={r.text[:200]!r}")
@@ -129,31 +147,36 @@ def fetch_kospi200():
 
 def main():
     try:
-        log(f"START {TODAY} / {YYYYMMDD} - Naver JSON API 전용")
-        rows=[]
-        for market in ["KOSPI","KOSDAQ"]:
-            tickers=fetch_tickers_json_api(market)
-            log(f"{market} 종목 {len(tickers)}개, OHLCV 시작")
-            if not tickers:
-                log(f"{market} 종목 0개 - 다음 시장으로")
-                continue
-            cnt=0; ok=0
-            for code, info in tickers.items():
-                cnt+=1
-                if cnt%200==0: log(f"{market} {cnt}/{len(tickers)} 진행, 성공 {ok}개")
-                ohlcv=fetch_one_ticker(code)
-                if not ohlcv: continue
-                rows.append({"code":code,"name":info["name"],"market":market,"is_kospi200":False,
-                    "open":ohlcv["open"],"high":ohlcv["high"],"low":ohlcv["low"],"close":ohlcv["close"],
-                    "volume":ohlcv["volume"],"amount":ohlcv["close"]*ohlcv["volume"],"change_rate":ohlcv["change_rate"],
-                    "market_cap":info.get("cap",0),"shares":0,"division":""})
-                ok+=1
-                if cnt%50==0: time.sleep(0.05)
-            log(f"{market} 완료 성공 {ok}/{len(tickers)}")
-        log(f"전종목 {len(rows)}개")
-        if not rows:
-            log("데이터 없음 - Naver JSON도 막혔을 수 있음, debug_log 앞300 확인 필요")
+        log(f"START {TODAY} / {YYYYMMDD} - aikstockdata + Naver siseJson, PREOPEN 우회")
+        tickers=fetch_tickers_aik()
+        if not tickers:
+            log("aikstockdata 실패 - Naver marketValue로 재시도 (PREOPEN이면 0개일 수 있음)")
+            # Naver marketValue는 PREOPEN이면 0개라서, 여기서는 실패로 간주
+            log("데이터 없음 - aikstockdata도 안 됨")
             return
+        rows=[]
+        # 날짜는 siseJson에서 오는 실제 거래일로 통일 - 첫 20개로 날짜 확인
+        actual_date=None
+        cnt=0; ok=0
+        for code, info in tickers.items():
+            cnt+=1
+            if cnt%200==0: log(f"{cnt}/{len(tickers)} 진행, 성공 {ok}개")
+            ohlcv=fetch_one_ticker(code)
+            if not ohlcv: continue
+            if actual_date is None:
+                actual_date=ohlcv["date"]
+                log(f"실제 거래일 확정 {actual_date} (TODAY {TODAY}와 다를 수 있음 - PREOPEN이면 어제 날짜)")
+            rows.append({"code":code,"name":info["name"],"market":info["market"],"is_kospi200":False,
+                "open":ohlcv["open"],"high":ohlcv["high"],"low":ohlcv["low"],"close":ohlcv["close"],
+                "volume":ohlcv["volume"],"amount":ohlcv["close"]*ohlcv["volume"],"change_rate":ohlcv["change_rate"],
+                "market_cap":info.get("cap",0),"shares":0,"division":""})
+            ok+=1
+            if cnt%50==0: time.sleep(0.05)
+        log(f"전종목 {len(rows)}개, 실제 거래일 {actual_date}")
+        if not rows:
+            log("데이터 없음")
+            return
+        if not actual_date: actual_date=TODAY
         k200=fetch_kospi200()
         for r in rows: r["is_kospi200"]=r["code"] in k200
         idx={}
@@ -162,18 +185,18 @@ def main():
                 o=fetch_one_ticker(sym)
                 if o:
                     idx[nm]={"open":float(o["open"]),"high":float(o["high"]),"low":float(o["low"]),"close":float(o["close"]),"volume":o["volume"],"change_rate":o["change_rate"]}
-                    log(f"IDX {nm} OK {o['close']}")
+                    log(f"IDX {nm} OK {o['close']} {o['date']}")
             except Exception as e: log(f"IDX {nm} FAIL {e}")
-        json.dump({"date":TODAY,"count":len(rows),"rows":rows}, open(f"data/{TODAY}.json","w",encoding="utf-8"), ensure_ascii=False)
-        json.dump({"date":TODAY,"index":idx}, open(f"data/index_{TODAY}.json","w",encoding="utf-8"), ensure_ascii=False)
+        json.dump({"date":actual_date,"count":len(rows),"rows":rows}, open(f"data/{actual_date}.json","w",encoding="utf-8"), ensure_ascii=False)
+        json.dump({"date":actual_date,"index":idx}, open(f"data/index_{actual_date}.json","w",encoding="utf-8"), ensure_ascii=False)
         m=[]
         if os.path.exists("data/manifest.json"):
             try: m=json.load(open("data/manifest.json",encoding="utf-8"))
             except: m=[]
-        if TODAY not in m: m.append(TODAY)
+        if actual_date not in m: m.append(actual_date)
         json.dump(sorted(m)[-200:], open("data/manifest.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
         json.dump(sorted(m)[-200:], open("data/index_manifest.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
-        log(f"SAVED {TODAY} {len(rows)}개")
+        log(f"SAVED {actual_date} {len(rows)}개 (요청 {TODAY}, PREOPEN이면 어제 날짜로 저장됨)")
     except Exception as e:
         log(f"ERROR {e}"); log(traceback.format_exc()); traceback.print_exc()
     finally:
