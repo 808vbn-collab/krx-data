@@ -1,80 +1,11 @@
-START 2026-11-30 / 20261130
-쿠키 GET 200 cookies=['__smVisitorID', 'JSESSIONID']
-KRX KOSPI 20261130 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSPI 200 아님, 스킵
-KRX KOSDAQ 20261130 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSDAQ 200 아님, 스킵
-오늘 데이터 비었음 - 전 영업일로 재시도
-재시도 2026-11-27 / 20261127
-쿠키 GET 200 cookies=['__smVisitorID', 'JSESSIONID']
-KRX KOSPI 20261127 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSPI 200 아님, 스킵
-KRX KOSDAQ 20261127 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSDAQ 200 아님, 스킵
-재시도 2026-11-26 / 20261126
-쿠키 GET 200 cookies=['__smVisitorID', 'JSESSIONID']
-KRX KOSPI 20261126 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSPI 200 아님, 스킵
-KRX KOSDAQ 20261126 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSDAQ 200 아님, 스킵
-재시도 2026-11-25 / 20261125
-쿠키 GET 200 cookies=['__smVisitorID', 'JSESSIONID']
-KRX KOSPI 20261125 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSPI 200 아님, 스킵
-KRX KOSDAQ 20261125 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSDAQ 200 아님, 스킵
-재시도 2026-11-24 / 20261124
-쿠키 GET 200 cookies=['__smVisitorID', 'JSESSIONID']
-KRX KOSPI 20261124 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSPI 200 아님, 스킵
-KRX KOSDAQ 20261124 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSDAQ 200 아님, 스킵
-재시도 2026-11-23 / 20261123
-쿠키 GET 200 cookies=['__smVisitorID', 'JSESSIONID']
-KRX KOSPI 20261123 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSPI 200 아님, 스킵
-KRX KOSDAQ 20261123 응답 400 len=6 앞100자='LOGOUT'
-KRX KOSDAQ 200 아님, 스킵
-KRX 직접 실패 - pykrx로 마지막 시도
-pykrx KRX wrap 함수 확인
-pykrx KOSPI FAIL "None of [Index(['시가', '고가', '저가', '종가'], dtype='object')] are in the [columns]"
-Traceback (most recent call last):
-  File "/home/runner/work/krx-data/krx-data/collect.py", line 76, in fetch_pykrx_one_day
-    df = stock.get_market_ohlcv_by_ticker(date_yyyymmdd, market)
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pykrx/stock/stock_api.py", line 32, in wrapper
-    return func(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pykrx/stock/stock_api.py", line 302, in get_market_ohlcv_by_ticker
-    holiday = (df[["시가", "고가", "저가", "종가"]] == 0).all(axis=None)
-               ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pandas/core/frame.py", line 4119, in __getitem__
-    indexer = self.columns._get_indexer_strict(key, "columns")[1]
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pandas/core/indexes/base.py", line 6212, in _get_indexer_strict
-    self._raise_if_missing(keyarr, indexer, axis_name)
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pandas/core/indexes/base.py", line 6261, in _raise_if_missing
-    raise KeyError(f"None of [{key}] are in the [{axis_name}]")
-KeyError: "None of [Index(['시가', '고가', '저가', '종가'], dtype='object')] are in the [columns]"
-
-pykrx KOSDAQ FAIL "None of [Index(['시가', '고가', '저가', '종가'], dtype='object')] are in the [columns]"
-Traceback (most recent call last):
-  File "/home/runner/work/krx-data/krx-data/collect.py", line 76, in fetch_pykrx_one_day
-    df = stock.get_market_ohlcv_by_ticker(date_yyyymmdd, market)
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pykrx/stock/stock_api.py", line 32, in wrapper
-    return func(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pykrx/stock/stock_api.py", line 302, in get_market_ohlcv_by_ticker
-    holiday = (df[["시가", "고가", "저가", "종가"]] == 0).all(axis=None)
-               ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pandas/core/frame.py", line 4119, in __getitem__
-    indexer = self.columns._get_indexer_strict(key, "columns")[1]
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pandas/core/indexes/base.py", line 6212, in _get_indexer_strict
-    self._raise_if_missing(keyarr, indexer, axis_name)
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/pandas/core/indexes/base.py", line 6261, in _raise_if_missing
-    raise KeyError(f"None of [{key}] are in the [{axis_name}]")
-KeyError: "None of [Index(['시가', '고가', '저가', '종가'], dtype='object')] are in the [columns]"
-
-데이터 없음 - 휴장일 가능성, 빈 파일 만들지 않음
+START 2026-11-30 / 20261130 - Naver 전용
+Naver KOSPI page 1 200 len=99599
+Naver KOSPI page 1 코드 0개
+KOSPI 종목 0개 수집, per-ticker OHLCV 시작
+KOSPI 완료 성공 0/0
+Naver KOSDAQ page 1 200 len=99599
+Naver KOSDAQ page 1 코드 0개
+KOSDAQ 종목 0개 수집, per-ticker OHLCV 시작
+KOSDAQ 완료 성공 0/0
+전종목 0개
+데이터 없음
