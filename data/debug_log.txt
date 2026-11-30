@@ -1,20 +1,11 @@
-START 2026-11-30 / 20261130 - aikstockdata + Naver siseJson, PREOPEN 우회
-aikstockdata https://aikstockdata.com/data/public/quotes_en.csv 200 len=265655 앞300='\ufeffbase_date,code,name_ko,market,close,change,change_pct,open,high,low,volume,value_traded,shares_outstanding,market_cap_krw\r\n20261126,900110,딥커머스,KOSDAQ,4015,40,1.01,3975,4085,3905,3955,15763490,11062278,44415046170\r\n20261126,900270,헝셩그룹,KOSDAQ,1004,25,2.55,987,1073,972,85842,87219101,32703157,328339'
-aikstockdata 컬럼=['base_date', 'code', 'name_ko', 'market', 'close', 'change', 'change_pct', 'open', 'high', 'low', 'volume', 'value_traded', 'shares_outstanding', 'market_cap_krw']
-aikstockdata 종목 2676개
-aikstockdata 시장별 Counter({'KOSDAQ': 1768, 'KOSPI': 908})
-200/2676 진행, 성공 0개
-400/2676 진행, 성공 0개
-600/2676 진행, 성공 0개
-800/2676 진행, 성공 0개
-1000/2676 진행, 성공 0개
-1200/2676 진행, 성공 0개
-1400/2676 진행, 성공 0개
-1600/2676 진행, 성공 0개
-1800/2676 진행, 성공 0개
-2000/2676 진행, 성공 0개
-2200/2676 진행, 성공 0개
-2400/2676 진행, 성공 0개
-2600/2676 진행, 성공 0개
-전종목 0개, 실제 거래일 None
-데이터 없음
+START 2026-11-30 - aikstockdata CSV 그대로 저장, siseJson 안 씀
+aikstockdata 200 len=265965 앞300='\ufeffbase_date,code,name_ko,market,close,change,change_pct,open,high,low,volume,value_traded,shares_outstanding,market_cap_krw\r\n20261127,900110,딥커머스,KOSDAQ,4030,15,0.37,4015,4365,3970,9179,37043215,11062278,44580980340\r\n20261127,900270,헝셩그룹,KOSDAQ,1050,46,4.58,950,1099,950,72318,75926523,32703157,343383'
+컬럼=['base_date', 'code', 'name_ko', 'market', 'close', 'change', 'change_pct', 'open', 'high', 'low', 'volume', 'value_traded', 'shares_outstanding', 'market_cap_krw']
+base_date=20261127
+전종목 2675개, base_date 20261127
+실제 거래일 2026-11-27
+KOSPI200 404 len=146 앞200='{"timestamp":"2026-11-30T10:06:43.302+0000","status":404,"error":"Not Found","message":"No message available","path":"/index/KPI200/constituents"}'
+KOSPI200 0개
+aik today.json 200 len=9001 앞500='{"schema_version": "1.1", "@type": "Dataset", "name": "오늘의 시장 다이제스트 (한국주식데이터)", "description": "그날의 한국 증시(KOSPI·KOSDAQ·KONEX)를 한 파일로 요약 — 등락 폭·주요 공시·성장 랭킹·실적 발표·집계 통계. 사람도 AI도 바로 읽고 인용. 추천이 아닌 사실 요약.", "as_of": "20261127", "as_of_iso": "2026-11-27", "generated_kst": "2026-11-30 18:17", "snapshot_id": "20261130-181705", "code_rev": "78f5e0f", "source": "금융감독원 전자공시시스템(DART) · 금융위원회 공공데이터포털", "license": {"id": "aiksd-public-1.1", "name": "출처 표기 · 비영리 인용·이용 · 상업적 재배포 불허(시세는 공공누리 제4유형도 따름)", "version'
+today.json keys=['schema_version', '@type', 'name', 'description', 'as_of', 'as_of_iso', 'generated_kst', 'snapshot_id', 'code_rev', 'source', 'license', 'citation', 'disclaimer', 'code_sha', '$schema', 'limitations', '@context', 'quote_as_of', 'quote_as_of_iso', 'disclosure_through']
+SAVED 2026-11-27 2675개 - CSV 1개로 끝, siseJson 안 씀
