@@ -1,8 +1,12 @@
-# collect.py - KRX 응답이 비었는지 확인하고, 오늘 데이터 없으면 전 영업일로 넘어가는 버전
-# 이번 에러: pykrx 안에서 df[["시가"...]] 가 없다고 뜸 -> KRX가 빈 데이터를 준 거
-# 원인 후보: 1) 오늘이 아직 KRX에 안 올라옴 2) KRX가 쿠키 없이 400을 줌
-# 해결: 쿠키 먼저 받고 POST, 응답을 그대로 로그에 찍고, 오늘 비면 어제(20261127)로 자동 재시도
-import json, os, datetime, traceback, sys, time
+# collect.py - KRX LOGOUT 우회, Naver만 쓰는 최종본
+# 원인: KRX는 GitHub 서버에서 요청하면 무조건 400 + "LOGOUT" 으로 튕김. 쿠키를 받아도 마찬가지.
+#      그래서 KRX + pykrx KRX 경로는 GitHub에서 절대 안 됨.
+# 해결: KRX를 버리고 Naver만 씀. Naver는 GitHub에서도 잘 됨.
+#      - 전종목 목록: Naver 시세 페이지(sise_market_sum) HTML에서 종목코드 추출
+#      - 시가/고가/저가/종가/거래량: Naver siseJson API (종목별 1건)
+#      - 시가총액/상장주식수: Naver 시세 페이지에서 가져옴
+#      - KOSPI200: Naver API 시도, 실패하면 False (패턴4는 나중에 채움)
+import json, os, datetime, traceback, sys, time, re
 TODAY = datetime.date.today().strftime("%Y-%m-%d")
 YYYYMMDD = TODAY.replace("-", "")
 os.makedirs("data", exist_ok=True)
@@ -14,7 +18,7 @@ def save_log():
     except: pass
 def clean_int(v,d=0):
     try:
-        if v is None or v=="" or v=="-": return d
+        if v is None or v=="": return d
         return int(float(str(v).replace(",","").replace("+","").strip()))
     except: return d
 def clean_float(v,d=0.0):
@@ -23,132 +27,185 @@ def clean_float(v,d=0.0):
         return float(str(v).replace(",","").replace("+","").strip())
     except: return d
 
-def fetch_krx_one_day(date_yyyymmdd):
-    import requests
-    sess = requests.Session()
-    sess.headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36"})
-    # 1) 쿠키 먼저 받기 - 이걸 안 하면 400 뜸
-    try:
-        r0 = sess.get("https://data.krx.co.kr/contents/MDC/MDI/mdiLoader/index.cmd?menuId=MDC0201020101", timeout=20)
-        log(f"쿠키 GET {r0.status_code} cookies={list(sess.cookies.keys())}")
-    except Exception as e:
-        log(f"쿠키 GET FAIL {e}")
-    rows=[]
-    for mkt_id, mkt_name in [("STK","KOSPI"),("KSQ","KOSDAQ")]:
-        payload={"bld":"dbms/MDC/STAT/standard/MDCSTAT01501","locale":"ko_KR","mktId":mkt_id,"trdDd":date_yyyymmdd,"share":"1","money":"1","csvxls_isNo":"false"}
-        headers={"Referer":"https://data.krx.co.kr/contents/MDC/MDI/mdiLoader/index.cmd?menuId=MDC0201020101","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8","User-Agent":"Mozilla/5.0"}
+def fetch_market_sum(market):
+    # market: KOSPI sosok=0, KOSDAQ sosok=1
+    import requests, pandas as pd
+    sosok = 0 if market=="KOSPI" else 1
+    headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36","Referer":"https://finance.naver.com/"}
+    tickers={}  # code -> {name, cap, shares}
+    page=1
+    while True:
+        url=f"https://finance.naver.com/sise/sise_market_sum.naver?sosok={sosok}&page={page}"
         try:
-            r=sess.post("https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd", data=payload, headers=headers, timeout=30)
-            log(f"KRX {mkt_name} {date_yyyymmdd} 응답 {r.status_code} len={len(r.text)} 앞100자={r.text[:100]!r}")
-            if r.status_code!=200:
-                log(f"KRX {mkt_name} 200 아님, 스킵")
-                continue
+            r=requests.get(url, headers=headers, timeout=20)
+            log(f"Naver {market} page {page} {r.status_code} len={len(r.text)}")
+            if r.status_code!=200: break
+            # 종목코드 추출: /item/main.naver?code=005930
+            codes=re.findall(r"code=(\d{6})", r.text)
+            # 중복 제거, 순서 유지
+            uniq=[]
+            for c in codes:
+                if c not in uniq: uniq.append(c)
+            log(f"Naver {market} page {page} 코드 {len(uniq)}개")
+            if not uniq: break
+            # HTML에서 이름-코드 매핑 추출 먼저
+            pairs=re.findall(r'code=(\d{6})[^>]*>([^<]+)</a>', r.text)
+            name_to_code={}
+            for code, name in pairs:
+                name=name.strip()
+                name_to_code[name]=code
+                if code not in tickers:
+                    tickers[code]={"name":name,"market":market,"cap":0,"shares":0}
+            # pandas로 표 파싱해서 시가총액 채우기
             try:
-                data=r.json()
+                dfs=pd.read_html(r.text, header=0)
+                for df in dfs:
+                    cols=[str(c).strip() for c in df.columns]
+                    if "종목명" not in cols: continue
+                    df.columns=cols
+                    for _, row in df.iterrows():
+                        try:
+                            nm=str(row.get("종목명","")).strip()
+                            if nm not in name_to_code: continue
+                            code=name_to_code[nm]
+                            # Naver 표 시가총액은 백만원 단위 -> 원 단위 = *1,000,000
+                            cap_raw=row.get("시가총액","")
+                            cap=clean_int(cap_raw)*1000000
+                            # 상장주식수 표에도 있음
+                            sh_raw=row.get("상장주식수","") if "상장주식수" in cols else ""
+                            sh=clean_int(sh_raw)
+                            if code in tickers:
+                                if cap: tickers[code]["cap"]=cap
+                                if sh: tickers[code]["shares"]=sh
+                        except: pass
             except Exception as e:
-                log(f"KRX {mkt_name} JSON 파싱 실패 {e} 원문={r.text[:500]!r}")
-                continue
-            out=data.get("OutBlock_1",[])
-            log(f"KRX {mkt_name} {len(out)}개")
-            if out:
-                log(f"KRX {mkt_name} 샘플 키={list(out[0].keys())} 샘플={out[0]}")
-            for it in out:
-                code=str(it.get("ISU_CD","")).strip()
-                if not code: continue
-                rows.append({"code":code,"name":it.get("ISU_NM",""),"market":mkt_name,"is_kospi200":False,
-                    "open":clean_int(it.get("OPNPRC")),"high":clean_int(it.get("HGPRC")),"low":clean_int(it.get("LWPRC")),"close":clean_int(it.get("CLSPRC")),
-                    "volume":clean_int(it.get("ACC_TRDVOL")),"amount":clean_int(it.get("ACC_TRDVAL")),"change_rate":clean_float(it.get("FLUC_RT")),
-                    "market_cap":clean_int(it.get("MKTCAP")),"shares":clean_int(it.get("LIST_SHRS")),"division":it.get("SECT_TP_NM","") or ""})
+                log(f"Naver {market} page {page} 표 파싱 FAIL {e}")
+            log(f"Naver {market} 누적 {len(tickers)}개")
+            # 다음 페이지가 있는지: 페이지 네비게이션
+            if f"page={page+1}" not in r.text and page>=2:
+                # 마지막 페이지인지 확인: 다음 페이지 링크가 없으면 종료
+                # Naver는 page 파라미터로 계속 넘어가도 빈 페이지가 나옴, 빈 페이지면 종료
+                pass
+            if len(uniq)==0:
+                break
+            page+=1
+            if page>50: break
+            time.sleep(0.3)
         except Exception as e:
-            log(f"KRX {mkt_name} 예외 {e}"); log(traceback.format_exc())
-        time.sleep(0.5)
-    return rows
+            log(f"Naver {market} page {page} 예외 {e}"); log(traceback.format_exc()); break
+    return tickers
 
-def fetch_pykrx_one_day(date_yyyymmdd):
-    # pykrx KRX 경로를 직접 찍어보기 - df 컬럼을 로그에 남김
-    from pykrx.website.krx.market import wrap as krx_wrap
-    import inspect
-    log(f"pykrx KRX wrap 함수 확인")
+def fetch_one_ticker(code):
+    # Naver siseJson: [날짜, 시가, 고가, 저가, 종가, 거래량]
+    import requests
+    url=f"https://api.finance.naver.com/siseJson.naver?symbol={code}&timeframe=day&count=2&requestType=0"
+    headers={"User-Agent":"Mozilla/5.0","Referer":"https://finance.naver.com/"}
+    r=requests.get(url, headers=headers, timeout=15)
+    if r.status_code!=200: return None
+    txt=r.text.strip()
+    # 응답이 [[...],[...]] 형태
     try:
-        from pykrx import stock
-        for market in ["KOSPI","KOSDAQ"]:
-            try:
-                df = stock.get_market_ohlcv_by_ticker(date_yyyymmdd, market)
-                log(f"pykrx {market} OK {len(df)} cols={list(df.columns)} head={df.head(1).to_dict('records') if len(df)>0 else 'empty'}")
-                return df
-            except Exception as e:
-                log(f"pykrx {market} FAIL {e}")
-                log(traceback.format_exc())
+        data=json.loads(txt)
+    except:
+        # 앞에 불필요한 문자 제거
+        try:
+            s=txt[txt.find("[["):txt.rfind("]]")+2]
+            data=json.loads(s)
+        except: return None
+    if not data or len(data)<1: return None
+    # 마지막이 오늘 (또는 최근 거래일)
+    # data[0]은 헤더일 수 있음: ["날짜","시가",...]
+    rows=[x for x in data if isinstance(x, list) and len(x)>=6 and isinstance(x[0], str) and x[0].isdigit()]
+    if not rows: return None
+    last=rows[-1]
+    prev=rows[-2] if len(rows)>=2 else None
+    # last: [날짜(YYYYMMDD), 시가, 고가, 저가, 종가, 거래량]
+    try:
+        o=clean_int(last[1]); h=clean_int(last[2]); l=clean_int(last[3]); c=clean_int(last[4]); v=clean_int(last[5])
+        # 등락률: 전일 종가 대비
+        chg=0.0
+        if prev:
+            pc=clean_int(prev[4])
+            if pc: chg=(c-pc)/pc*100
+        return {"date":last[0],"open":o,"high":h,"low":l,"close":c,"volume":v,"change_rate":chg}
     except Exception as e:
-        log(f"pykrx 전체 FAIL {e}")
-    return None
+        return None
+
+def fetch_kospi200():
+    # Naver 신 API 시도
+    import requests
+    urls=[
+        "https://api.stock.naver.com/index/KPI200/constituents?isDesktop=true",
+        "https://finance.naver.com/api/sise/kospi200.naver",
+    ]
+    for url in urls:
+        try:
+            r=requests.get(url, headers={"User-Agent":"Mozilla/5.0"}, timeout=15)
+            log(f"KOSPI200 시도 {url} {r.status_code} len={len(r.text)} 앞200={r.text[:200]!r}")
+            if r.status_code==200 and "005930" in r.text:
+                codes=set(re.findall(r'"(?:itemCode|code)"\s*:\s*"(\d{6})"', r.text))
+                if not codes:
+                    codes=set(re.findall(r'(\d{6})', r.text))
+                log(f"KOSPI200 후보 {len(codes)}개")
+                # 150~250개면 성공으로 간주
+                if 150 <= len(codes) <= 300:
+                    return codes
+        except Exception as e:
+            log(f"KOSPI200 시도 FAIL {e}")
+    log("KOSPI200 못 가져옴 - False로 진행")
+    return set()
 
 def main():
     try:
-        log(f"START {TODAY} / {YYYYMMDD}")
-        # 오늘 먼저 시도
-        rows = fetch_krx_one_day(YYYYMMDD)
-        use_date = TODAY
-        use_yyyymmdd = YYYYMMDD
-        if not rows:
-            log("오늘 데이터 비었음 - 전 영업일로 재시도")
-            # 20261130이 월요일이면 20261127 금요일
-            # 7일 전까지 하루씩 뒤로 가면서 찾기
-            for back in range(1,8):
-                d = datetime.date.today() - datetime.timedelta(days=back)
-                # 주말 스킵
-                if d.weekday()>=5: continue
-                ymd = d.strftime("%Y%m%d")
-                log(f"재시도 {d} / {ymd}")
-                rows = fetch_krx_one_day(ymd)
-                if rows:
-                    use_date = d.strftime("%Y-%m-%d"); use_yyyymmdd = ymd
-                    log(f"재시도 성공 {use_date} {len(rows)}개")
-                    break
-        if not rows:
-            log("KRX 직접 실패 - pykrx로 마지막 시도")
-            fetch_pykrx_one_day(YYYYMMDD)
-            log("데이터 없음 - 휴장일 가능성, 빈 파일 만들지 않음")
-            return
-        # KOSPI200
-        k200=set()
-        try:
-            from pykrx import stock
-            lst=stock.get_index_ticker_list("1028")
-            k200=set(str(c).zfill(6) for c in lst)
-            log(f"KOSPI200 {len(k200)}개")
-        except Exception as e:
-            log(f"KOSPI200 FAIL {e}")
-        for r in rows: r["is_kospi200"]=r["code"] in k200
-        # 지수
-        idx={}
-        try:
-            from pykrx import stock
-            for nm,cd in [("KOSPI","1001"),("KOSDAQ","2001"),("KOSPI200","1028")]:
+        log(f"START {TODAY} / {YYYYMMDD} - Naver 전용")
+        rows=[]
+        for market in ["KOSPI","KOSDAQ"]:
+            tickers=fetch_market_sum(market)
+            log(f"{market} 종목 {len(tickers)}개 수집, per-ticker OHLCV 시작")
+            cnt=0; ok=0
+            for code, info in tickers.items():
+                cnt+=1
+                if cnt%200==0: log(f"{market} {cnt}/{len(tickers)} 진행중, 성공 {ok}개")
                 try:
-                    d3=stock.get_index_ohlcv_by_date(use_yyyymmdd,use_yyyymmdd,cd)
-                    if len(d3)==0: continue
-                    rr=d3.iloc[0]
-                    def sf(x,d=0.0):
-                        try: return float(str(x).replace(",",""))
-                        except: return d
-                    def si(x,d=0):
-                        try: return int(float(str(x).replace(",","")))
-                        except: return d
-                    idx[nm]={"open":sf(rr["시가"]),"high":sf(rr["고가"]),"low":sf(rr["저가"]),"close":sf(rr["종가"]),"volume":si(rr["거래량"]) if "거래량" in rr else 0,"change_rate":sf(rr["등락률"]) if "등락률" in rr else 0.0}
-                    log(f"IDX {nm} OK {idx[nm]['close']}")
-                except Exception as e: log(f"IDX {nm} FAIL {e}")
-        except Exception as e: log(f"IDX 전체 FAIL {e}")
-        json.dump({"date":use_date,"count":len(rows),"rows":rows}, open(f"data/{use_date}.json","w",encoding="utf-8"), ensure_ascii=False)
-        json.dump({"date":use_date,"index":idx}, open(f"data/index_{use_date}.json","w",encoding="utf-8"), ensure_ascii=False)
+                    ohlcv=fetch_one_ticker(code)
+                    if not ohlcv: continue
+                    # 시가총액은 Naver 표에서 못 가져오면 종가*거래량으로 추정하지 않고 0, 앱에서 cap/close로 역산 가능하지만 일단 0
+                    # 거래대금 = 종가 * 거래량 (추정)
+                    rows.append({"code":code,"name":info["name"],"market":market,"is_kospi200":False,
+                        "open":ohlcv["open"],"high":ohlcv["high"],"low":ohlcv["low"],"close":ohlcv["close"],
+                        "volume":ohlcv["volume"],"amount":ohlcv["close"]*ohlcv["volume"],"change_rate":ohlcv["change_rate"],
+                        "market_cap":info.get("cap",0),"shares":info.get("shares",0),"division":""})
+                    ok+=1
+                except Exception as e:
+                    continue
+                if cnt%50==0: time.sleep(0.1)
+            log(f"{market} 완료 성공 {ok}/{len(tickers)}")
+        log(f"전종목 {len(rows)}개")
+        if not rows:
+            log("데이터 없음")
+            return
+        k200=fetch_kospi200()
+        for r in rows: r["is_kospi200"]=r["code"] in k200
+        log(f"KOSPI200 표시 {sum(1 for r in rows if r['is_kospi200'])}개")
+        # 지수: Naver siseJson으로 KOSPI, KOSDAQ, KOSPI200
+        idx={}
+        for nm, sym in [("KOSPI","KOSPI"),("KOSDAQ","KOSDAQ"),("KOSPI200","KPI200")]:
+            try:
+                o=fetch_one_ticker(sym)
+                if o:
+                    idx[nm]={"open":float(o["open"]),"high":float(o["high"]),"low":float(o["low"]),"close":float(o["close"]),"volume":o["volume"],"change_rate":o["change_rate"]}
+                    log(f"IDX {nm} OK {o['close']}")
+            except Exception as e: log(f"IDX {nm} FAIL {e}")
+        json.dump({"date":TODAY,"count":len(rows),"rows":rows}, open(f"data/{TODAY}.json","w",encoding="utf-8"), ensure_ascii=False)
+        json.dump({"date":TODAY,"index":idx}, open(f"data/index_{TODAY}.json","w",encoding="utf-8"), ensure_ascii=False)
         m=[]
         if os.path.exists("data/manifest.json"):
             try: m=json.load(open("data/manifest.json",encoding="utf-8"))
             except: m=[]
-        if use_date not in m: m.append(use_date)
+        if TODAY not in m: m.append(TODAY)
         json.dump(sorted(m)[-200:], open("data/manifest.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
         json.dump(sorted(m)[-200:], open("data/index_manifest.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
-        log(f"SAVED {use_date} {len(rows)}개 (요청 {TODAY})")
+        log(f"SAVED {TODAY} {len(rows)}개")
     except Exception as e:
         log(f"ERROR {e}"); log(traceback.format_exc()); traceback.print_exc()
     finally:
