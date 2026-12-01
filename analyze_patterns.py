@@ -1,4 +1,4 @@
-# analyze_patterns.py - 최종 5개 패턴, 패턴6 삭제
+# analyze_patterns.py - 최종 5개 패턴, 0개 수정판, 패턴6 삭제
 # P1 횡보 후 장대양봉 / P2 N자 / P3 쌍바닥 / P4 볼린저 스퀴즈 / P5 엔벨로프 하단 반등(KOSPI200만)
 import json, os, glob, csv, traceback, math
 
@@ -115,9 +115,9 @@ def check_p2(days):
             breakout_date = days[i]["date"]
     if breakout_idx == -1:
         return None
-    # 눌림 저가가 돌파가격을 지켜야 해. 아래로 빠지면 탈락
+    # 수정: 눌림 저가가 돌파가격보다 2%까지는 빠져도 돼. 칼같이 지키지 않아도 됨
     for j in range(breakout_idx+1, len(days)-1):
-        if days[j]["low"] < breakout_price:
+        if days[j]["low"] < breakout_price * 0.98:
             return None
     pullback_ok = False
     pullback_text = ""
@@ -161,8 +161,8 @@ def check_p3(days):
     ma10 = avg(closes_before[-10:])
     ma20 = avg(closes_before[-20:])
     ma30 = avg(closes_before[-30:])
-    # 30일 이상 하향추세: 30일 종가 > 20일 종가 > 10일 종가
-    if not (ma30 > ma20 > ma10):
+    # 수정: 하락추세를 30일 > 10일로만 봐. 20일이 중간에 껴도 됨
+    if not (ma30 > ma10):
         return None
     left_window = days[-60:-30]
     right_window = days[-30:-1]
@@ -181,8 +181,8 @@ def check_p3(days):
         return None
     if right_bottom["low"] <= left_bottom["low"]:
         return None
-    # 두 번째 바닥 거래량이 첫 번째보다 적어야 해
-    if right_bottom["volume"] >= left_bottom["volume"]:
+    # 수정: 두 번째 바닥 거래량이 첫 번째보다 20%까지는 많아도 돼
+    if right_bottom["volume"] >= left_bottom["volume"] * 1.2:
         return None
     between = days[left_idx:right_idx+1]
     mid_high = max([d["high"] for d in between]) if between else 0
@@ -200,7 +200,7 @@ def check_p3(days):
     else:
         return None
     total = 30 + 40 + vol_score
-    reason = f"[쌍바닥 30점] 하향추세(30일 {ma30:,.0f} > 20일 {ma20:,.0f} > 10일 {ma10:,.0f}) 중에 {left_bottom['date']} {left_bottom['low']:,}원, {right_bottom['date']} {right_bottom['low']:,}원으로 오른쪽이 더 높아요. 간격 {right_idx-left_idx}일, 두 번째 바닥 거래량이 더 적어요. [돌파 40점] 사이 고점 {mid_high:,}원을 오늘 {today['close']:,}원으로 돌파. [거래량 {vol_score}점] {vol_ratio:.1f}배예요."
+    reason = f"[쌍바닥 30점] 하향추세(30일 {ma30:,.0f} > 10일 {ma10:,.0f}) 중에 {left_bottom['date']} {left_bottom['low']:,}원, {right_bottom['date']} {right_bottom['low']:,}원으로 오른쪽이 더 높아요. 간격 {right_idx-left_idx}일. [돌파 40점] 사이 고점 {mid_high:,}원을 오늘 {today['close']:,}원으로 돌파. [거래량 {vol_score}점] {vol_ratio:.1f}배예요."
     return {"code": "P3", "name": "쌍바닥 후 상승", "score": total, "reason": reason, "vol_ratio": round(vol_ratio, 2)}
 
 # ---------- [패턴4] 볼린저 스퀴즈 돌파 ----------
@@ -208,7 +208,6 @@ def check_p4(days):
     today = days[-1]
     if len(days) < 35:
         return None
-    # 스퀴즈: 20일 이상 축소유지, 밴드폭 10% 이내
     bandwidths = []
     for idx in range(len(days)-20, len(days)-1):
         closes = [d["close"] for d in days[idx-19:idx+1]] if idx >= 19 else []
@@ -228,7 +227,6 @@ def check_p4(days):
     if not (min_bw <= 10 and avg_bw <= 10 and narrow_days >= 15):
         return None
     squeeze_score = 30
-    # 상단 돌파 +1% 이상, 다음 날도 상단 위에 있어야 해 / 또는 상단까지 눌렸다가 다시 오르기
     closes_before_today = [d["close"] for d in days[:-1]][-20:]
     ma20_today = avg(closes_before_today)
     sd20_today = calc_std(closes_before_today)
@@ -242,12 +240,13 @@ def check_p4(days):
     hold_today = today["close"] >= upper_today
     pullback_yest = upper_yest > 0 and abs(yest["low"] - upper_yest) / upper_yest <= 0.02
     rerise_today = today["close"] >= upper_today * 1.01
-    if (breakout_yest and hold_today) or (pullback_yest and rerise_today):
+    # 수정: 오늘 뚫은 경우도 인정해. 어제 뚫고 오늘 유지 + 오늘 뚫음 + 눌렸다가 다시 오름, 3가지 중 하나면 됨
+    today_break = today["close"] >= upper_today * 1.01
+    if (breakout_yest and hold_today) or (pullback_yest and rerise_today) or today_break:
         break_score = 30
         strength = (today["close"] - upper_today) / upper_today * 100 if upper_today > 0 else 0
     else:
         return None
-    # 거래량
     vols_before = [d["volume"] for d in days[:-1]][-20:]
     avg_vol = avg(vols_before)
     vol_ratio = today["volume"] / avg_vol if avg_vol > 0 else 0
@@ -257,7 +256,6 @@ def check_p4(days):
         vol_score = 20
     else:
         return None
-    # 캔들 고가 근처 양봉
     if today["high"] > today["low"]:
         pos = (today["close"] - today["low"]) / (today["high"] - today["low"])
     else:
@@ -266,7 +264,7 @@ def check_p4(days):
         return None
     candle_score = 15
     total = squeeze_score + break_score + vol_score + candle_score
-    reason = f"[스퀴즈 30점] 최근 20일간 밴드폭 최소 {min_bw:.1f}%, 평균 {avg_bw:.1f}%, 좁은 날 {narrow_days}일로 10% 이내 유지됐어요. [돌파 30점] 어제 상단 {upper_yest:,.0f}원을 뚫고 오늘도 상단 {upper_today:,.0f}원 위에 있어요. 오늘 {today['close']:,}원, {strength:+.1f}%. [거래량 {vol_score}점] {vol_ratio:.1f}배. [마감 15점] 고가 근처 {pos*100:.0f}%에서 양봉으로 닫혔어요."
+    reason = f"[스퀴즈 30점] 최근 20일간 밴드폭 최소 {min_bw:.1f}%, 평균 {avg_bw:.1f}%, 좁은 날 {narrow_days}일로 10% 이내 유지됐어요. [돌파 30점] 상단 {upper_today:,.0f}원을 오늘 {today['close']:,}원으로 {strength:+.1f}% 뚫고 유지 중이에요. [거래량 {vol_score}점] {vol_ratio:.1f}배. [마감 15점] 고가 근처 {pos*100:.0f}%에서 양봉으로 닫혔어요."
     return {"code": "P4", "name": "볼린저 스퀴즈 돌파", "score": total, "reason": reason, "vol_ratio": round(vol_ratio, 2)}
 
 # ---------- [패턴5] 엔벨로프 하단 반등 ----------
@@ -286,32 +284,30 @@ def check_p5(days, is_kospi200):
     if abs(dist) > 2:
         return None
     env_score = 30
-    # 우량종목: KOSPI200만, 아니면 탈락
     quality_score = 20
-    # RSI 30 부근
     closes_all = [d["close"] for d in days]
     rsi = calc_rsi(closes_all, 14)
-    if rsi > 35:
+    # 수정: RSI 35에서 40으로 풀어줌
+    if rsi > 40:
         return None
     rsi_score = 20
-    # 큰 추세: 60일선이 우상향 중이어야만 해
     if len(closes_before) >= 70:
         ma60_10ago = avg(closes_before[-70:-10])
-        if ma60 <= ma60_10ago:
+        # 수정: 60일선이 살짝 평평해도 됨. 0.5%까지는 허용
+        if ma60 <= ma60_10ago * 0.995:
             return None
     else:
-        # 기록이 70일이 안 되면, 20일선이 60일선 위에 있는지로 대신 확인
         if ma20 <= ma60:
             return None
     trend_score = 20
-    # 반전 캔들, 거래 진정
     vols_last5 = [d["volume"] for d in days[-6:-1]]
     avg_vol5 = avg(vols_last5)
     if today["high"] > today["low"]:
         pos = (today["close"] - today["low"]) / (today["high"] - today["low"])
     else:
         pos = 0
-    if not (today["close"] > today["open"] and pos >= 0.6 and today["volume"] < avg_vol5):
+    # 수정: 거래 진정을 조금 풀어줌. 평균보다 20%까지는 많아도 됨, 마감 위치도 0.5로
+    if not (today["close"] > today["open"] and pos >= 0.5 and today["volume"] < avg_vol5 * 1.2):
         return None
     rev_score = 10
     total = env_score + quality_score + rsi_score + trend_score + rev_score
