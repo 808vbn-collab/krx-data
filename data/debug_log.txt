@@ -4,7 +4,7 @@ aikstockdata 200 len=266191 앞300='\ufeffbase_date,code,name_ko,market,close,ch
 base_date=20261130
 전종목 2675개, base_date 20261130
 실제 거래일 2026-11-30
-KOSPI200 404 len=146 앞200='{"timestamp":"2026-12-01T09:49:36.619+0000","status":404,"error":"Not Found","message":"No message available","path":"/index/KPI200/constituents"}'
+KOSPI200 404 len=146 앞200='{"timestamp":"2026-12-01T10:07:13.597+0000","status":404,"error":"Not Found","message":"No message available","path":"/index/KPI200/constituents"}'
 KOSPI200 0개
 aik today.json 200 len=8909 앞500='{"schema_version": "1.1", "@type": "Dataset", "name": "오늘의 시장 다이제스트 (한국주식데이터)", "description": "그날의 한국 증시(KOSPI·KOSDAQ·KONEX)를 한 파일로 요약 — 등락 폭·주요 공시·성장 랭킹·실적 발표·집계 통계. 사람도 AI도 바로 읽고 인용. 추천이 아닌 사실 요약.", "as_of": "20261130", "as_of_iso": "2026-11-30", "generated_kst": "2026-12-01 18:16", "snapshot_id": "20261201-181636", "code_rev": "9b8532c", "source": "금융감독원 전자공시시스템(DART) · 금융위원회 공공데이터포털", "license": {"id": "aiksd-public-1.1", "name": "출처 표기 · 비영리 인용·이용 · 상업적 재배포 불허(시세는 공공누리 제4유형도 따름)", "version'
 today.json keys=['schema_version', '@type', 'name', 'description', 'as_of', 'as_of_iso', 'generated_kst', 'snapshot_id', 'code_rev', 'source', 'license', 'citation', 'disclaimer', 'code_sha', '$schema', 'limitations', '@context', 'quote_as_of', 'quote_as_of_iso', 'disclosure_through']
