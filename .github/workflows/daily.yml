@@ -18,6 +18,8 @@ jobs:
           python-version: '3.11'
       - run: pip install pandas requests
       - run: python collect.py
+      - name: 패턴 분석
+        run: python analyze_patterns.py
       - run: |
           git config user.name "krx-bot"
           git config user.email "krx-bot@users.noreply.github.com"
