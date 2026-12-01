@@ -1,1 +1,2 @@
-﻿date,code,name,pattern_name,reason
+﻿date,code,name,market,is_kospi200,close,open,high,low,volume,change_rate,volume_ratio,pattern_code,pattern_name,reason,score,history_days
+2026-11-30,001540,안국약품,KOSDAQ,False,10120,10290,10370,10090,60324,-1.75,1.56,P2,전고점 돌파 후 N자형 상승,"[돌파 25점] 2026-11-26에 10,300원으로 30일 최고가 돌파. [눌림 25점] 2026-11-27에 저가 10,150원이 5일선 10,016원, 10일선 9,943원 근처까지 눌림했고, 저가가 돌파가격 10,300원을 지켰어요. [재상승 30점] 오늘 다시 5일선 10,016원을 넘어 10,120원, 거래량 1.6배예요.",80,200
