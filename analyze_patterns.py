@@ -1,6 +1,6 @@
-# analyze_patterns.py - 전체 파일 (네이버만, 20개씩 동시 = 2분)
-# pykrx 버림 - KRX 로그인 필요해서 안 됨
-# 네이버 차트 API만 사용
+# analyze_patterns.py - 전체 파일 (네이버 fchart 버전)
+# siseJson이 막혀서, fchart 텍스트 주소로 변경
+# pykrx 없음, 로그인 필요 없음
 
 import requests
 import pandas as pd
@@ -37,44 +37,61 @@ def get_ticker_list(market):
     return tickers
 
 def get_kospi200_set():
+    # KOSPI200은 다른 주소로 가져오기
     try:
-        lst = get_ticker_list("KOSPI200")
-        if lst:
-            return set(x["code"] for x in lst)
+        url = "https://m.stock.naver.com/api/index/KOSPI200/stocks"
+        params = {"page": 1, "pageSize": 200}
+        r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+        data = r.json()
+        stocks = data.get("stocks", [])
+        if stocks:
+            return set(s["itemCode"] for s in stocks)
+    except:
+        pass
+    # 두 번째 시도: page 2까지
+    try:
+        codes = set()
+        for p in [1, 2]:
+            url = "https://m.stock.naver.com/api/index/KOSPI200/stocks"
+            params = {"page": p, "pageSize": 200}
+            r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+            data = r.json()
+            for s in data.get("stocks", []):
+                codes.add(s["itemCode"])
+        if codes:
+            return codes
     except:
         pass
     return set()
 
-# ============ 2. 네이버 차트 1종목 가져오기 ============
+# ============ 2. 네이버 fchart 1종목 가져오기 (텍스트) ============
 
 def fetch_one(args):
-    code, start_str, end_str = args
-    url = "https://api.finance.naver.com/siseJson.naver"
-    params = {
-        "symbol": code,
-        "requestType": 1,
-        "startTime": start_str,
-        "endTime": end_str,
-        "timeframe": "day"
-    }
+    code, _s, _e = args
+    # fchart는 count로 120일치를 한 번에 줘
+    url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=120&requestType=0"
     try:
-        r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+        r = requests.get(url, headers=HEADERS, timeout=15)
         txt = r.text.strip()
-        if not txt or txt.startswith("<"):
+        if not txt:
             return (code, None)
-        data = json.loads(txt)
-        if len(data) < 2:
+        # 숫자로 시작하는 줄만 실제 데이터야
+        lines = [l for l in txt.split("\n") if l and l[0].isdigit()]
+        if len(lines) < 60:
             return (code, None)
-        # 첫 줄은 헤더: ["날짜","시가","고가","저가","종가","거래량",...]
-        rows = data[1:]
-        df = pd.DataFrame(rows, columns=data[0][:len(rows[0])] if len(data[0]) >= 6 else ["날짜","시가","고가","저가","종가","거래량"])
-        # 필요한 컬럼만
-        df = df[["날짜","시가","고가","저가","종가","거래량"]].copy()
-        for c in ["시가","고가","저가","종가","거래량"]:
+        rows = []
+        for line in lines:
+            parts = line.strip().split("|")
+            if len(parts) < 6:
+                continue
+            rows.append(parts[:6])
+        if len(rows) < 60:
+            return (code, None)
+        df = pd.DataFrame(rows, columns=["날짜", "시가", "고가", "저가", "종가", "거래량"])
+        for c in ["시가", "고가", "저가", "종가", "거래량"]:
             df[c] = pd.to_numeric(df[c], errors="coerce")
         df = df.dropna()
         df = df.sort_values("날짜").reset_index(drop=True)
-        # 날짜를 YYYY-MM-DD로
         df["날짜_str"] = pd.to_datetime(df["날짜"], format="%Y%m%d", errors="coerce").dt.strftime("%Y-%m-%d")
         df = df.dropna(subset=["날짜_str"])
         return (code, df)
@@ -280,7 +297,7 @@ def main():
     start = end - timedelta(days=140)
     s = start.strftime("%Y%m%d")
     e = end.strftime("%Y%m%d")
-    print(f"네이버 차트 {s} ~ {e}, 20개씩 동시 가져오는 중...")
+    print(f"네이버 fchart {s} ~ {e}, 20개씩 동시 가져오는 중...")
 
     codes = list(name_map.keys())
     args_list = [(c, s, e) for c in codes]
@@ -295,7 +312,6 @@ def main():
         print("주가 데이터 없음")
         return
 
-    # 최신일 찾기 - 가장 많은 종목이 가진 마지막 날짜
     from collections import Counter
     last_dates = [df.iloc[-1]["날짜_str"] for df in fetched.values()]
     latest = Counter(last_dates).most_common(1)[0][0]
