@@ -10,12 +10,15 @@ st.markdown("""
 .main-title { color: #FFD400; font-size: 15px; letter-spacing: 3px; font-weight: 800; margin-bottom: 0px; }
 .big-title-link { font-size: 44px; font-weight: 800; color: white; text-decoration: none !important; border-bottom: none !important; white-space: nowrap; }
 .big-title-link:hover { color: white; text-decoration: none !important; border-bottom: none !important; }
+.date-text { font-size: 18px; font-weight: 600; margin-top: 4px; }
 .count-text { font-size: 16px; margin-bottom: 16px; }
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
 .naver-btn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #5CD85C, #0FA00F 70%); box-shadow: 0 5px 10px rgba(0,0,0,0.25); }
 .summary-card { background: #F7F7F7; border-radius: 12px; padding: 12px; text-align: center; }
 .empty-title { text-align: center; font-size: 24px; font-weight: 700; margin-top: 30px; }
 .empty-sub { text-align: center; color: #555; margin-top: 6px; }
+/* 새로고침 버튼만 높이 80%로 */
+div[data-testid="stHorizontalBlock"] > div:nth-child(2) button { height: 30px !important; min-height: 30px !important; padding-top: 2px !important; padding-bottom: 2px !important; font-size: 13px !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -43,11 +46,13 @@ if "menu" in st.query_params:
     if q in ["발굴종목", "매매일지", "백테스트", "패턴기준"]:
         st.session_state["menu"] = q
 
+# 제목 왼쪽, 버튼 4개 오른쪽 끝 맞춤
 title_col, btn_col = st.columns([1.2, 2.2])
 with title_col:
     st.markdown('<a class="big-title-link" href="?menu=발굴종목">KRX 종목 발굴</a>', unsafe_allow_html=True)
 with btn_col:
-    b1, b2, b3, b4 = st.columns(4)
+    spacer, b1, b2, b3, b4 = st.columns([1.8, 1, 1, 1, 1])
+    spacer.write("")
     if b1.button("발굴종목"):
         st.session_state["menu"] = "발굴종목"
         st.query_params["menu"] = "발굴종목"
@@ -71,7 +76,7 @@ if menu == "발굴종목":
     stocks = data.get("stocks", [])
     counts = {p: sum(1 for s in stocks if s.get("pattern") == p) for p in ["P1", "P2", "P3", "P4", "P5"]}
     col_date, col_refresh, col_empty = st.columns([2, 1, 4])
-    col_date.write(f"기준일: {data.get('date', '')}")
+    col_date.markdown(f'<div class="date-text">기준일: {data.get("date", "")}</div>', unsafe_allow_html=True)
     if col_refresh.button("새로고침"):
         st.rerun()
     st.markdown(f'<div class="count-text">전체: {len(stocks)}개 &nbsp;·&nbsp; 패턴1: {counts["P1"]}개 &nbsp;·&nbsp; 패턴2: {counts["P2"]}개 &nbsp;·&nbsp; 패턴3: {counts["P3"]}개 &nbsp;·&nbsp; 패턴4: {counts["P4"]}개 &nbsp;·&nbsp; 패턴5: {counts["P5"]}개</div>', unsafe_allow_html=True)
