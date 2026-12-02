@@ -84,7 +84,6 @@ def is_p3(df):
         return False
     window = df.iloc[-35:]
     low1_idx = window["저가"].idxmin()
-    # 두 번째 바닥 찾기, 첫 바닥보다 뒤에 있고 더 높은 저가
     after_first = window.loc[low1_idx:].iloc[5:]
     if len(after_first) < 5:
         return False
@@ -218,7 +217,6 @@ def main():
     with open("data/result.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
 
-    # 발굴 기록 쌓기, 백테스트에서 발굴 횟수 세는 데 씀
     history_path = "data/discovery_history.json"
     history = []
     if os.path.exists(history_path):
