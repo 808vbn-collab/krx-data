@@ -12,6 +12,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
+      - run: pip install pykrx==1.0.48
       - run: python analyze_patterns.py
       - run: |
           git config user.name "krx-bot"
