@@ -15,9 +15,9 @@ st.markdown("""
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
 .naver-btn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #5CD85C, #0FA00F 70%); box-shadow: 0 5px 10px rgba(0,0,0,0.25); }
 .summary-card { background: transparent !important; background-color: transparent !important; border: none !important; padding: 12px; text-align: center; }
+.backtest-card { border: 1px solid #EDEDED; border-radius: 14px; padding: 14px; text-align: center; background: transparent; }
 .empty-title { text-align: center; font-size: 24px; font-weight: 700; margin-top: 30px; }
 .empty-sub { text-align: center; color: #555; margin-top: 6px; }
-/* 새로고침 버튼만 높이 80%로 */
 div[data-testid="stHorizontalBlock"] > div:nth-child(2) button { height: 30px !important; min-height: 30px !important; padding-top: 2px !important; padding-bottom: 2px !important; font-size: 13px !important; }
 </style>
 """, unsafe_allow_html=True)
@@ -46,7 +46,6 @@ if "menu" in st.query_params:
     if q in ["발굴종목", "매매일지", "백테스트", "패턴기준"]:
         st.session_state["menu"] = q
 
-# 제목 왼쪽, 버튼 4개 오른쪽 끝 맞춤
 title_col, btn_col = st.columns([1.2, 2.2])
 with title_col:
     st.markdown('<a class="big-title-link" href="?menu=발굴종목">KRX 종목 발굴</a>', unsafe_allow_html=True)
@@ -175,16 +174,44 @@ elif menu == "매매일지":
                     st.rerun()
 
 elif menu == "백테스트":
-    st.markdown("### 패턴별 성과보기")
-    st.write("패턴별 통계 · 오늘 기준")
+    st.markdown("### 백테스트")
+    st.write("패턴별 성과보기 · 지금까지 발굴된 횟수 기준")
     total_counts = {"P1": 0, "P2": 0, "P3": 0, "P4": 0, "P5": 0}
     for h in history:
         for k in total_counts:
             total_counts[k] += h.get("counts", {}).get(k, 0)
-    rows = []
-    for k in ["P1", "P2", "P3", "P4", "P5"]:
-        rows.append({"패턴": k, "발굴 횟수": total_counts[k]})
-    st.dataframe(pd.DataFrame(rows))
+    # 오늘 데이터도 합치기
+    for s in data.get("stocks", []):
+        if s.get("pattern") in total_counts:
+            total_counts[s.get("pattern")] += 1
+    total_all = sum(total_counts.values())
+    pattern_names = {"P1": "패턴1 · 횡보 후 장대양봉", "P2": "패턴2 · 전고점 돌파 후 N자형", "P3": "패턴3 · 쌍바닥 형성 후 상승", "P4": "패턴4 · 볼린저 스퀴즈", "P5": "패턴5 · 엔벨로프 하단 반등"}
+    # 메타 스타일 카드 5개, 흰색 배경 없이
+    cols = st.columns(5)
+    for i, k in enumerate(["P1", "P2", "P3", "P4", "P5"]):
+        with cols[i]:
+            pct = round(total_counts[k] / total_all * 100, 1) if total_all > 0 else 0.0
+            st.markdown(f'<div class="backtest-card"><div style="font-weight:700;">{pattern_names[k]}</div><div style="font-size:28px; font-weight:800; margin:8px 0;">{total_counts[k]}개</div><div>전체 중 {pct}%</div></div>', unsafe_allow_html=True)
+    st.write("")
+    if total_all == 0 and len(history) == 0:
+        st.markdown('<div class="empty-title">아직 백테스트할 기록이 없어요...</div>', unsafe_allow_html=True)
+        st.markdown('<div class="empty-sub">발굴된 종목이 쌓이면 여기에 자동으로 채워져요.</div>', unsafe_allow_html=True)
+    else:
+        st.write("날짜별 발굴 개수")
+        if len(history) > 0:
+            hist_rows = []
+            for h in history:
+                row = {"날짜": h.get("date", "")}
+                for k in ["P1", "P2", "P3", "P4", "P5"]:
+                    row[k] = h.get("counts", {}).get(k, 0)
+                row["전체"] = sum(h.get("counts", {}).get(k, 0) for k in ["P1", "P2", "P3", "P4", "P5"])
+                hist_rows.append(row)
+            hist_df = pd.DataFrame(hist_rows).set_index("날짜")
+            st.line_chart(hist_df[["P1", "P2", "P3", "P4", "P5", "전체"]])
+            st.dataframe(hist_df.reset_index())
+        else:
+            st.write(f"오늘까지 총 {total_all}개 발굴됐어요. 내일부터 날짜별 그래프가 쌓여요.")
+        st.write("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
 
 elif menu == "패턴기준":
     st.markdown("### 패턴기준")
