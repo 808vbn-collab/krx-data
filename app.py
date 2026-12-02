@@ -27,6 +27,8 @@ def load_json(path, default):
 data = load_json("data/result.json", {"date": "없음", "count": 0, "stocks": []})
 history = load_json("data/discovery_history.json", [])
 
+if "journal" not in st.session_state:
+    st.session_state["journal"] = []
 if "menu" not in st.session_state:
     st.session_state["menu"] = "발굴종목"
 
@@ -76,7 +78,25 @@ if menu == "발굴종목":
             """, unsafe_allow_html=True)
 
 elif menu == "매매일지":
-    st.write("매매일지는 다음 단계에서 붙일게. 지금은 화면만 뜨는지 확인하는 중이야.")
+    st.write("매매기록 추가")
+    with st.form("journal_form"):
+        j_date = st.date_input("날짜")
+        j_name = st.text_input("종목명")
+        j_code = st.text_input("코드")
+        j_pattern = st.selectbox("패턴", ["P1 횡보 후 장대양봉", "P2 전고점 돌파 후 N자형 상승", "P3 쌍바닥 형성 후 상승", "P4 볼린저 스퀴즈", "P5 엔벨로프 하단 반등"])
+        j_buy = st.number_input("매수가", min_value=0)
+        j_sell = st.number_input("매도가", min_value=0)
+        j_memo = st.text_input("메모")
+        submitted = st.form_submit_button("목록에 추가")
+        if submitted:
+            profit = round((j_sell - j_buy) / j_buy * 100, 2) if j_buy > 0 and j_sell > 0 else 0
+            win = 1 if j_sell > j_buy else 0
+            st.session_state["journal"].append({"date": str(j_date), "name": j_name, "code": j_code, "pattern": j_pattern, "buy": j_buy, "sell": j_sell, "profit": profit, "win": win, "memo": j_memo})
+            st.rerun()
+    if len(st.session_state["journal"]) > 0:
+        st.dataframe(pd.DataFrame(st.session_state["journal"]))
+    else:
+        st.write("아직 기록이 없어.")
 
 elif menu == "백테스트":
     st.write("패턴별 성과보기")
