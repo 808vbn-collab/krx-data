@@ -15,7 +15,6 @@ st.markdown("""
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
 .naver-btn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #5CD85C, #0FA00F 70%); box-shadow: 0 5px 10px rgba(0,0,0,0.25); }
 .summary-card { background: #F7F7F7; border-radius: 12px; padding: 12px; text-align: center; }
-.footer { text-align: center; color: #888; font-size: 13px; margin-top: 30px; }
 .empty-title { text-align: center; font-size: 24px; font-weight: 700; margin-top: 30px; }
 .empty-sub { text-align: center; color: #555; margin-top: 6px; }
 </style>
@@ -40,13 +39,11 @@ if "journal" not in st.session_state:
 if "menu" not in st.session_state:
     st.session_state["menu"] = "발굴종목"
 
-# 제목 클릭하면 첫 화면으로 - 주소로 메뉴를 받아서 초기화
 if "menu" in st.query_params:
     q = st.query_params["menu"]
     if q in ["발굴종목", "매매일지", "백테스트", "패턴기준"]:
         st.session_state["menu"] = q
 
-# 제목 왼쪽은 큰 글자 그대로 클릭, 버튼 4개 오른쪽 옆으로
 title_col, btn_col = st.columns([1.2, 2.2])
 with title_col:
     st.markdown('<a class="big-title-link" href="?menu=발굴종목">KRX 종목 발굴</a>', unsafe_allow_html=True)
@@ -195,4 +192,4 @@ elif menu == "패턴기준":
     st.write("패턴5 · 엔벨로프 하단 반등 (KOSPI200만): 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도 구간")
     st.write("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
 
-st.markdown('<div class="footer">Stock Screener © 2026
+st.markdown("<div style='text-align:center; color:#888; font-size:13px; margin-top:30px;'>Stock Screener © 2026 Daehyung. All rights reserved.</div>", unsafe_allow_html=True)
