@@ -8,9 +8,8 @@ st.set_page_config(page_title="KRX 종목 발굴", layout="wide")
 st.markdown("""
 <style>
 .main-title { color: #FFD400; font-size: 15px; letter-spacing: 3px; font-weight: 800; margin-bottom: 0px; }
-.big-title-link { font-size: 32px; font-weight: 800; color: black; text-decoration: none; white-space: nowrap; }
-.big-title-link:hover { color: black; text-decoration: none; }
-.dot-line { text-align: center; color: #999; font-size: 18px; margin: 2px 0 10px 0; }
+.big-title-link { font-size: 44px; font-weight: 800; color: white; text-decoration: none !important; border-bottom: none !important; white-space: nowrap; }
+.big-title-link:hover { color: white; text-decoration: none !important; border-bottom: none !important; }
 .count-text { font-size: 16px; margin-bottom: 16px; }
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
 .naver-btn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #5CD85C, #0FA00F 70%); box-shadow: 0 5px 10px rgba(0,0,0,0.25); }
@@ -66,7 +65,6 @@ with btn_col:
         st.query_params["menu"] = "패턴기준"
         st.rerun()
 
-st.markdown('<div class="dot-line">·</div>', unsafe_allow_html=True)
 menu = st.session_state["menu"]
 
 if menu == "발굴종목":
