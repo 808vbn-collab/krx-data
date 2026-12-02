@@ -2,6 +2,8 @@ import streamlit as st
 import json
 import os
 import pandas as pd
+import requests
+import datetime
 
 st.set_page_config(page_title="KRX 종목 발굴", layout="wide")
 
@@ -15,7 +17,6 @@ st.markdown("""
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
 .naver-btn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #5CD85C, #0FA00F 70%); box-shadow: 0 5px 10px rgba(0,0,0,0.25); }
 .summary-card { background: transparent !important; background-color: transparent !important; border: none !important; padding: 12px; text-align: center; }
-.backtest-card { border: 1px solid #EDEDED; border-radius: 14px; padding: 14px; text-align: center; background: transparent; }
 .empty-title { text-align: center; font-size: 24px; font-weight: 700; margin-top: 30px; }
 .empty-sub { text-align: center; color: #555; margin-top: 6px; }
 div[data-testid="stHorizontalBlock"] > div:nth-child(2) button { height: 30px !important; min-height: 30px !important; padding-top: 2px !important; padding-bottom: 2px !important; font-size: 13px !important; }
@@ -33,8 +34,50 @@ def load_json(path, default):
             return default
     return default
 
+@st.cache_data(ttl=3600)
+def calc_pattern_return(code, disc_date_str):
+    try:
+        disc_dt = datetime.datetime.strptime(disc_date_str, "%Y-%m-%d")
+        start_ts = int((disc_dt - datetime.timedelta(days=2)).timestamp())
+        end_ts = int((disc_dt + datetime.timedelta(days=45)).timestamp())
+        for suffix in [".KS", ".KQ"]:
+            try:
+                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{code}{suffix}?period1={start_ts}&period2={end_ts}&interval=1d"
+                resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+                j = resp.json()
+                res = j["chart"]["result"][0]
+                closes = res["indicators"]["quote"][0]["close"]
+                times = res["timestamp"]
+                dates = [datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d") for t in times]
+                idx = None
+                for i, d in enumerate(dates):
+                    if d >= disc_date_str:
+                        idx = i
+                        break
+                if idx is None:
+                    continue
+                base = closes[idx]
+                if base is None or base == 0:
+                    continue
+                def get_ret(offset):
+                    if idx + offset < len(closes) and closes[idx + offset] is not None:
+                        return round((closes[idx + offset] - base) / base * 100, 2)
+                    return None
+                r5 = get_ret(5)
+                r10 = get_ret(10)
+                r20 = get_ret(20)
+                window = [c for c in closes[idx+1: idx+21] if c is not None]
+                peak = round((max(window) - base) / base * 100, 2) if window else None
+                return {"r5": r5, "r10": r10, "r20": r20, "peak": peak}
+            except Exception:
+                continue
+        return {"r5": None, "r10": None, "r20": None, "peak": None}
+    except Exception:
+        return {"r5": None, "r10": None, "r20": None, "peak": None}
+
 data = load_json("data/result.json", {"date": "없음", "count": 0, "stocks": []})
 history = load_json("data/discovery_history.json", [])
+details = load_json("data/discovery_details.json", [])
 
 if "journal" not in st.session_state:
     st.session_state["journal"] = []
@@ -174,44 +217,68 @@ elif menu == "매매일지":
                     st.rerun()
 
 elif menu == "백테스트":
-    st.markdown("### 백테스트")
-    st.write("패턴별 성과보기 · 지금까지 발굴된 횟수 기준")
-    total_counts = {"P1": 0, "P2": 0, "P3": 0, "P4": 0, "P5": 0}
-    for h in history:
-        for k in total_counts:
-            total_counts[k] += h.get("counts", {}).get(k, 0)
-    # 오늘 데이터도 합치기
-    for s in data.get("stocks", []):
-        if s.get("pattern") in total_counts:
-            total_counts[s.get("pattern")] += 1
-    total_all = sum(total_counts.values())
-    pattern_names = {"P1": "패턴1 · 횡보 후 장대양봉", "P2": "패턴2 · 전고점 돌파 후 N자형", "P3": "패턴3 · 쌍바닥 형성 후 상승", "P4": "패턴4 · 볼린저 스퀴즈", "P5": "패턴5 · 엔벨로프 하단 반등"}
-    # 메타 스타일 카드 5개, 흰색 배경 없이
-    cols = st.columns(5)
-    for i, k in enumerate(["P1", "P2", "P3", "P4", "P5"]):
-        with cols[i]:
-            pct = round(total_counts[k] / total_all * 100, 1) if total_all > 0 else 0.0
-            st.markdown(f'<div class="backtest-card"><div style="font-weight:700;">{pattern_names[k]}</div><div style="font-size:28px; font-weight:800; margin:8px 0;">{total_counts[k]}개</div><div>전체 중 {pct}%</div></div>', unsafe_allow_html=True)
-    st.write("")
-    if total_all == 0 and len(history) == 0:
-        st.markdown('<div class="empty-title">아직 백테스트할 기록이 없어요...</div>', unsafe_allow_html=True)
-        st.markdown('<div class="empty-sub">발굴된 종목이 쌓이면 여기에 자동으로 채워져요.</div>', unsafe_allow_html=True)
+    st.markdown("### 패턴별 성과보기 (26. 12. 1 ~ 오늘)")
+    st.write("패턴이 나온 날 종가에 샀다고 가정하고 계산해요. 네가 실제로 산 거랑은 상관없어.")
+    if len(details) > 0:
+        total_counts = {p: sum(1 for d in details if d.get("pattern") == p) for p in ["P1", "P2", "P3", "P4", "P5"]}
     else:
-        st.write("날짜별 발굴 개수")
-        if len(history) > 0:
-            hist_rows = []
-            for h in history:
-                row = {"날짜": h.get("date", "")}
-                for k in ["P1", "P2", "P3", "P4", "P5"]:
-                    row[k] = h.get("counts", {}).get(k, 0)
-                row["전체"] = sum(h.get("counts", {}).get(k, 0) for k in ["P1", "P2", "P3", "P4", "P5"])
-                hist_rows.append(row)
-            hist_df = pd.DataFrame(hist_rows).set_index("날짜")
-            st.line_chart(hist_df[["P1", "P2", "P3", "P4", "P5", "전체"]])
-            st.dataframe(hist_df.reset_index())
+        total_counts = {"P1": 0, "P2": 0, "P3": 0, "P4": 0, "P5": 0}
+        for h in history:
+            for k in total_counts:
+                total_counts[k] += h.get("counts", {}).get(k, 0)
+        for s in data.get("stocks", []):
+            if s.get("pattern") in total_counts:
+                total_counts[s.get("pattern")] += 1
+    pattern_names = {
+        "P1": "패턴1 · 횡보 후 장대양봉",
+        "P2": "패턴2 · 전고점 돌파 후 N자형 상승",
+        "P3": "패턴3 · 쌍바닥 형성 후 상승",
+        "P4": "패턴4 · 볼린저 스퀴즈",
+        "P5": "패턴5 · 엔벨로프 하단 반등",
+    }
+    h1, h2, h3, h4, h5, h6, h7 = st.columns([2.2, 0.9, 0.9, 0.9, 0.9, 0.9, 1.4])
+    h1.write("**패턴명**"); h2.write("**발생 횟수**"); h3.write("**5일 수익률**"); h4.write("**10일 수익률**"); h5.write("**20일 수익률**"); h6.write("**최고 수익률**"); h7.write("**메모**")
+    for k in ["P1", "P2", "P3", "P4", "P5"]:
+        cnt = total_counts[k]
+        pattern_details = [d for d in details if d.get("pattern") == k]
+        if len(pattern_details) > 0:
+            rets_5, rets_10, rets_20, rets_peak = [], [], [], []
+            for d in pattern_details:
+                r = calc_pattern_return(d.get("code", ""), d.get("date", ""))
+                if r.get("r5") is not None:
+                    rets_5.append(r["r5"])
+                if r.get("r10") is not None:
+                    rets_10.append(r["r10"])
+                if r.get("r20") is not None:
+                    rets_20.append(r["r20"])
+                if r.get("peak") is not None:
+                    rets_peak.append(r["peak"])
+            def avg_text(arr):
+                if len(arr) == 0:
+                    return "-"
+                return f"{round(sum(arr)/len(arr), 2)}%"
+            t5 = avg_text(rets_5)
+            t10 = avg_text(rets_10)
+            t20 = avg_text(rets_20)
+            tpeak = avg_text(rets_peak)
+            avg20_val = sum(rets_20)/len(rets_20) if len(rets_20) > 0 else None
         else:
-            st.write(f"오늘까지 총 {total_all}개 발굴됐어요. 내일부터 날짜별 그래프가 쌓여요.")
-        st.write("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
+            t5 = "-"; t10 = "-"; t20 = "-"; tpeak = "-"
+            avg20_val = None
+        if cnt == 0:
+            memo = "아직 발생 없음"
+        elif avg20_val is None:
+            memo = f"{cnt}회 발굴, 아직 20일 안 지남"
+        elif avg20_val > 0:
+            memo = f"{cnt}회 발굴, 20일 보유 시 양호"
+        else:
+            memo = f"{cnt}회 발굴, 20일 보유 시 주의"
+        r1, r2, r3, r4, r5, r6, r7 = st.columns([2.2, 0.9, 0.9, 0.9, 0.9, 0.9, 1.4])
+        r1.write(pattern_names[k]); r2.write(f"{cnt}회"); r3.write(t5); r4.write(t10); r5.write(t20); r6.write(tpeak); r7.write(memo)
+    st.write("")
+    st.write("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
+    if len(details) == 0:
+        st.write("아직 저장된 발굴 기록이 없어. 위 1번을 먼저 저장하면 내일부터 자동으로 채워져.")
 
 elif menu == "패턴기준":
     st.markdown("### 패턴기준")
