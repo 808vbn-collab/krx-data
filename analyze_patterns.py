@@ -1,17 +1,16 @@
-# analyze_patterns.py - 전체 파일 (네이버 fchart 버전)
-# siseJson이 막혀서, fchart 텍스트 주소로 변경
-# pykrx 없음, 로그인 필요 없음
+# analyze_patterns.py - 전체 파일 (야후 버전)
+# 네이버 차트는 깃허브 IP 차단됨 -> 야후로 변경
+# 목록은 네이버, 주가는 야후, 로그인 필요 없음
 
 import requests
 import pandas as pd
 import json
 import os
 from datetime import datetime, timedelta
-from concurrent.futures import ThreadPoolExecutor
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
-# ============ 1. 종목 목록 (네이버) ============
+# ============ 1. 종목 목록 (네이버 목록은 됨) ============
 
 def get_ticker_list(market):
     tickers = []
@@ -37,7 +36,7 @@ def get_ticker_list(market):
     return tickers
 
 def get_kospi200_set():
-    # KOSPI200은 다른 주소로 가져오기
+    # 네이버 지수 API가 막힐 수 있어서, 실패하면 빈 집합 -> P5는 잠시 0개, P1~P4는 정상
     try:
         url = "https://m.stock.naver.com/api/index/KOSPI200/stocks"
         params = {"page": 1, "pageSize": 200}
@@ -48,55 +47,57 @@ def get_kospi200_set():
             return set(s["itemCode"] for s in stocks)
     except:
         pass
-    # 두 번째 시도: page 2까지
-    try:
-        codes = set()
-        for p in [1, 2]:
-            url = "https://m.stock.naver.com/api/index/KOSPI200/stocks"
-            params = {"page": p, "pageSize": 200}
-            r = requests.get(url, params=params, headers=HEADERS, timeout=15)
-            data = r.json()
-            for s in data.get("stocks", []):
-                codes.add(s["itemCode"])
-        if codes:
-            return codes
-    except:
-        pass
     return set()
 
-# ============ 2. 네이버 fchart 1종목 가져오기 (텍스트) ============
+# ============ 2. 야후로 주가 한 번에 가져오기 (400개씩 묶음) ============
 
-def fetch_one(args):
-    code, _s, _e = args
-    # fchart는 count로 120일치를 한 번에 줘
-    url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=120&requestType=0"
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=15)
-        txt = r.text.strip()
-        if not txt:
-            return (code, None)
-        # 숫자로 시작하는 줄만 실제 데이터야
-        lines = [l for l in txt.split("\n") if l and l[0].isdigit()]
-        if len(lines) < 60:
-            return (code, None)
-        rows = []
-        for line in lines:
-            parts = line.strip().split("|")
-            if len(parts) < 6:
+def get_all_via_yahoo(kospi_codes, kosdaq_codes):
+    import yfinance as yf
+    yahoo_to_code = {}
+    yahoo_list = []
+    for code in kospi_codes:
+        y = f"{code}.KS"
+        yahoo_to_code[y] = code
+        yahoo_list.append(y)
+    for code in kosdaq_codes:
+        y = f"{code}.KQ"
+        yahoo_to_code[y] = code
+        yahoo_list.append(y)
+
+    print(f"야후로 가져올 종목: {len(yahoo_list)}개, 400개씩 묶어서")
+    fetched = {}
+    # 400개씩 나눠서
+    for start in range(0, len(yahoo_list), 400):
+        chunk = yahoo_list[start:start+400]
+        print(f"묶음 {start+1}~{start+len(chunk)} 가져오는 중...")
+        try:
+            df_all = yf.download(chunk, period="6mo", interval="1d", group_by="ticker", threads=True, progress=False, auto_adjust=False)
+            if df_all is None or df_all.empty:
                 continue
-            rows.append(parts[:6])
-        if len(rows) < 60:
-            return (code, None)
-        df = pd.DataFrame(rows, columns=["날짜", "시가", "고가", "저가", "종가", "거래량"])
-        for c in ["시가", "고가", "저가", "종가", "거래량"]:
-            df[c] = pd.to_numeric(df[c], errors="coerce")
-        df = df.dropna()
-        df = df.sort_values("날짜").reset_index(drop=True)
-        df["날짜_str"] = pd.to_datetime(df["날짜"], format="%Y%m%d", errors="coerce").dt.strftime("%Y-%m-%d")
-        df = df.dropna(subset=["날짜_str"])
-        return (code, df)
-    except:
-        return (code, None)
+            for y in chunk:
+                code = yahoo_to_code[y]
+                try:
+                    # 멀티인덱스에서 해당 종목만
+                    if y in df_all.columns.get_level_values(0):
+                        sub = df_all[y].copy()
+                    else:
+                        continue
+                    sub = sub.dropna(subset=["Close"])
+                    if len(sub) < 60:
+                        continue
+                    sub = sub.reset_index()
+                    # 컬럼: Date, Open, High, Low, Close, Volume
+                    sub = sub.rename(columns={"Date": "날짜_dt", "Open": "시가", "High": "고가", "Low": "저가", "Close": "종가", "Volume": "거래량"})
+                    sub["날짜_str"] = pd.to_datetime(sub["날짜_dt"]).dt.strftime("%Y-%m-%d")
+                    sub = sub[["날짜_str", "시가", "고가", "저가", "종가", "거래량"]].copy()
+                    sub = sub.sort_values("날짜_str").reset_index(drop=True)
+                    fetched[code] = sub
+                except:
+                    continue
+        except Exception as e:
+            print(f"묶음 실패 {start}: {e}")
+            continue
+    return fetched
 
 # ============ 3. 지표 ============
 
@@ -282,7 +283,7 @@ def check_p5(df, is_kospi200):
         return None
     return {"pattern": "P5", "score": 30 + 20 + 20 + 20 + 10, "detail": "하단 30 + KOSPI200 20 + RSI 20 + 추세 20 + 반전 10"}
 
-# ============ 5. 메인 - 20개씩 동시 ============
+# ============ 5. 메인 ============
 
 def main():
     print("종목 목록 가져오는 중...")
@@ -293,19 +294,10 @@ def main():
     kospi200 = get_kospi200_set()
     print(f"KOSPI200 수: {len(kospi200)}")
 
-    end = datetime.now()
-    start = end - timedelta(days=140)
-    s = start.strftime("%Y%m%d")
-    e = end.strftime("%Y%m%d")
-    print(f"네이버 fchart {s} ~ {e}, 20개씩 동시 가져오는 중...")
+    kospi_codes = [x["code"] for x in kospi]
+    kosdaq_codes = [x["code"] for x in kosdaq]
 
-    codes = list(name_map.keys())
-    args_list = [(c, s, e) for c in codes]
-    fetched = {}
-    with ThreadPoolExecutor(max_workers=20) as ex:
-        for code, df in ex.map(fetch_one, args_list):
-            if df is not None and len(df) >= 60:
-                fetched[code] = df
+    fetched = get_all_via_yahoo(kospi_codes, kosdaq_codes)
     print(f"가져온 종목: {len(fetched)}개")
 
     if not fetched:
@@ -326,14 +318,14 @@ def main():
             r = fn(df)
             if r:
                 r["code"] = code
-                r["name"] = name_map[code]
+                r["name"] = name_map.get(code, code)
                 r["close"] = float(df.iloc[-1]["종가"])
                 r["date"] = latest
                 results.append(r)
         r5 = check_p5(df, is200)
         if r5:
             r5["code"] = code
-            r5["name"] = name_map[code]
+            r5["name"] = name_map.get(code, code)
             r5["close"] = float(df.iloc[-1]["종가"])
             r5["date"] = latest
             results.append(r5)
