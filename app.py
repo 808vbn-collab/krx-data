@@ -14,7 +14,7 @@ st.markdown("""
 .count-text { font-size: 16px; margin-bottom: 16px; }
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
 .naver-btn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #5CD85C, #0FA00F 70%); box-shadow: 0 5px 10px rgba(0,0,0,0.25); }
-.summary-card { background: #F7F7F7; border-radius: 12px; padding: 12px; text-align: center; }
+.summary-card { background: transparent !important; background-color: transparent !important; border: none !important; padding: 12px; text-align: center; }
 .empty-title { text-align: center; font-size: 24px; font-weight: 700; margin-top: 30px; }
 .empty-sub { text-align: center; color: #555; margin-top: 6px; }
 /* 새로고침 버튼만 높이 80%로 */
