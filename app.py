@@ -10,11 +10,13 @@ st.markdown("""
 .main-title { color: #FFD400; font-size: 15px; letter-spacing: 3px; font-weight: 800; margin-bottom: 0px; }
 .big-title { font-size: 32px; font-weight: 800; margin-top: 0px; margin-bottom: 0px; white-space: nowrap; }
 .dot-line { text-align: center; color: #999; font-size: 18px; margin: 2px 0 10px 0; }
-.count-card { background: #F7F7F7; border-radius: 14px; padding: 14px 18px; margin-bottom: 16px; }
+.count-text { font-size: 16px; margin-bottom: 16px; }
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
 .naver-btn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #5CD85C, #0FA00F 70%); box-shadow: 0 5px 10px rgba(0,0,0,0.25); }
 .summary-card { background: #F7F7F7; border-radius: 12px; padding: 12px; text-align: center; }
 .footer { text-align: center; color: #888; font-size: 13px; margin-top: 30px; }
+.empty-title { text-align: center; font-size: 24px; font-weight: 700; margin-top: 30px; }
+.empty-sub { text-align: center; color: #555; margin-top: 6px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -62,18 +64,19 @@ menu = st.session_state["menu"]
 if menu == "발굴종목":
     stocks = data.get("stocks", [])
     counts = {p: sum(1 for s in stocks if s.get("pattern") == p) for p in ["P1", "P2", "P3", "P4", "P5"]}
-    col_date, col_refresh = st.columns([5, 1])
+
+    # 기준일 바로 옆에 새로고침 버튼
+    col_date, col_refresh, col_empty = st.columns([2, 1, 4])
     col_date.write(f"기준일: {data.get('date', '')}")
     if col_refresh.button("새로고침"):
         st.rerun()
-    st.markdown(f"""
-    <div class="count-card">
-      전체 {len(stocks)}개 &nbsp;·&nbsp; 패턴1 {counts['P1']}개 &nbsp;·&nbsp; 패턴2 {counts['P2']}개 &nbsp;·&nbsp; 패턴3 {counts['P3']}개 &nbsp;·&nbsp; 패턴4 {counts['P4']}개 &nbsp;·&nbsp; 패턴5 {counts['P5']}개
-    </div>
-    """, unsafe_allow_html=True)
+
+    # 흰색 배경 없이 글자만
+    st.markdown(f'<div class="count-text">전체: {len(stocks)}개 &nbsp;·&nbsp; 패턴1: {counts["P1"]}개 &nbsp;·&nbsp; 패턴2: {counts["P2"]}개 &nbsp;·&nbsp; 패턴3: {counts["P3"]}개 &nbsp;·&nbsp; 패턴4: {counts["P4"]}개 &nbsp;·&nbsp; 패턴5: {counts["P5"]}개</div>', unsafe_allow_html=True)
+
     if len(stocks) == 0:
-        st.markdown("### 패턴에 맞는 종목이 없어요...")
-        st.write("오늘은 살 게 없다는 뜻이에요.")
+        st.markdown('<div class="empty-title">패턴에 맞는 종목이 없어요...</div>', unsafe_allow_html=True)
+        st.markdown('<div class="empty-sub">오늘은 살 게 없다는 뜻이에요.</div>', unsafe_allow_html=True)
     else:
         for s in stocks:
             kospi200 = "KOSPI200" if s.get("is_kospi200") else ""
@@ -95,30 +98,23 @@ if menu == "발굴종목":
 
 elif menu == "매매일지":
     left, right = st.columns([1, 1.4])
-
     with left:
         st.markdown("### 매매 기록 추가")
         with st.form("journal_form"):
-            # 날짜 종목명 종목코드 한 줄로
             c1, c2, c3 = st.columns(3)
             j_date = c1.date_input("날짜")
             j_name = c2.text_input("종목명")
             j_code = c3.text_input("종목코드")
-            # 패턴 패턴점수 한 줄로
             c4, c5 = st.columns(2)
             j_pattern = c4.selectbox("패턴", ["패턴1", "패턴2", "패턴3", "패턴4", "패턴5"])
             j_score = c5.number_input("패턴점수", min_value=0, max_value=100, value=70)
-            # 매수가 매도가 수익율 한 줄로
             c6, c7, c8 = st.columns(3)
             j_buy = c6.number_input("매수가", min_value=0, value=0)
             j_sell = c7.number_input("매도가", min_value=0, value=0)
-            # 수익율은 자동계산이라고 보여주기
             auto_rate = round((j_sell - j_buy) / j_buy * 100, 2) if j_buy > 0 and j_sell > 0 else 0.0
             c8.write("수익율")
             c8.write(f"{auto_rate}% 자동계산")
-            # 수량 한 줄로
             j_qty = st.number_input("수량", min_value=1, value=1)
-            # 메모 한 줄로
             j_memo = st.text_input("메모")
             submitted = st.form_submit_button("목록에 추가")
             if submitted:
@@ -134,7 +130,6 @@ elif menu == "매매일지":
                     "메모": j_memo, "win": win
                 })
                 st.rerun()
-
     with right:
         journal = st.session_state["journal"]
         total = len(journal)
@@ -147,14 +142,11 @@ elif menu == "매매일지":
             win_rate = 0.0
             total_profit = 0
             avg_rate = 0.0
-
-        # 자동 요약 4개 칸
         s1, s2, s3, s4 = st.columns(4)
         s1.markdown(f'<div class="summary-card">총 매매 수<br><b>{total}회</b></div>', unsafe_allow_html=True)
         s2.markdown(f'<div class="summary-card">승률<br><b>{win_rate}%</b></div>', unsafe_allow_html=True)
         s3.markdown(f'<div class="summary-card">총 수익금<br><b>{total_profit:,}원</b></div>', unsafe_allow_html=True)
         s4.markdown(f'<div class="summary-card">평균 수익률<br><b>{avg_rate}%</b></div>', unsafe_allow_html=True)
-
         st.write("")
         if total == 0:
             st.write("아직 기록이 없어. 왼쪽에서 입력하면 여기에 자동으로 채워져.")
@@ -162,7 +154,6 @@ elif menu == "매매일지":
             df = pd.DataFrame(journal)
             show_cols = ["날짜", "종목", "패턴", "수량", "매수금", "수익률", "수익금", "메모"]
             st.dataframe(df[show_cols])
-            # 삭제 칸
             st.write("삭제하기")
             del_idx = st.selectbox("삭제할 종목을 골라", [f"{i+1}. {j.get('날짜')} {j.get('종목')} {j.get('패턴')}" for i, j in enumerate(journal)])
             if st.button("삭제"):
