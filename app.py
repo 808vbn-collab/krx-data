@@ -8,7 +8,8 @@ st.set_page_config(page_title="KRX 종목 발굴", layout="wide")
 st.markdown("""
 <style>
 .main-title { color: #FFD400; font-size: 15px; letter-spacing: 3px; font-weight: 800; margin-bottom: 0px; }
-.big-title { font-size: 32px; font-weight: 800; margin-top: 0px; margin-bottom: 0px; white-space: nowrap; }
+.big-title-link { font-size: 32px; font-weight: 800; color: black; text-decoration: none; white-space: nowrap; }
+.big-title-link:hover { color: black; text-decoration: none; }
 .dot-line { text-align: center; color: #999; font-size: 18px; margin: 2px 0 10px 0; }
 .count-text { font-size: 16px; margin-bottom: 16px; }
 .stock-card { border: 1px solid #EDEDED; border-radius: 18px; padding: 18px; margin-bottom: 14px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
@@ -17,8 +18,6 @@ st.markdown("""
 .footer { text-align: center; color: #888; font-size: 13px; margin-top: 30px; }
 .empty-title { text-align: center; font-size: 24px; font-weight: 700; margin-top: 30px; }
 .empty-sub { text-align: center; color: #555; margin-top: 6px; }
-/* 제목 버튼을 제목처럼 보이게 */
-div[data-testid="stButton"] > button[kind="secondary"] { font-weight: 800; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -41,25 +40,33 @@ if "journal" not in st.session_state:
 if "menu" not in st.session_state:
     st.session_state["menu"] = "발굴종목"
 
-# 제목 왼쪽은 클릭하면 첫화면으로, 버튼 4개 오른쪽 옆으로
+# 제목 클릭하면 첫 화면으로 - 주소로 메뉴를 받아서 초기화
+if "menu" in st.query_params:
+    q = st.query_params["menu"]
+    if q in ["발굴종목", "매매일지", "백테스트", "패턴기준"]:
+        st.session_state["menu"] = q
+
+# 제목 왼쪽은 큰 글자 그대로 클릭, 버튼 4개 오른쪽 옆으로
 title_col, btn_col = st.columns([1.2, 2.2])
 with title_col:
-    if st.button("KRX 종목 발굴", key="home_title"):
-        st.session_state["menu"] = "발굴종목"
-        st.rerun()
+    st.markdown('<a class="big-title-link" href="?menu=발굴종목">KRX 종목 발굴</a>', unsafe_allow_html=True)
 with btn_col:
     b1, b2, b3, b4 = st.columns(4)
     if b1.button("발굴종목"):
         st.session_state["menu"] = "발굴종목"
+        st.query_params["menu"] = "발굴종목"
         st.rerun()
     if b2.button("매매일지"):
         st.session_state["menu"] = "매매일지"
+        st.query_params["menu"] = "매매일지"
         st.rerun()
     if b3.button("백테스트"):
         st.session_state["menu"] = "백테스트"
+        st.query_params["menu"] = "백테스트"
         st.rerun()
     if b4.button("패턴기준"):
         st.session_state["menu"] = "패턴기준"
+        st.query_params["menu"] = "패턴기준"
         st.rerun()
 
 st.markdown('<div class="dot-line">·</div>', unsafe_allow_html=True)
@@ -97,48 +104,33 @@ if menu == "발굴종목":
 
 elif menu == "매매일지":
     left, right = st.columns([1, 1.5])
-
     with left:
         with st.form("journal_form"):
-            # 제목 옆에 목록에 추가 버튼
             t1, t2 = st.columns([2, 1])
             t1.markdown("### 매매 기록 추가")
             submitted = t2.form_submit_button("목록에 추가")
-
-            # 날짜 종목명 종목코드 한 줄로
             c1, c2, c3 = st.columns(3)
             j_date = c1.date_input("날짜")
             j_name = c2.text_input("종목명")
             j_code = c3.text_input("종목코드")
-
-            # 패턴 패턴점수 한 줄로, 점수 칸 좁게, 자동입력
             c4, c5 = st.columns([3, 1])
             j_pattern_full = c4.selectbox("패턴", ["패턴1 · 횡보 후 장대양봉", "패턴2 · 전고점 돌파 후 N자형 상승", "패턴3 · 쌍바닥 형성 후 상승", "패턴4 · 볼린저 스퀴즈", "패턴5 · 엔벨로프 하단 반등"])
-            # 패턴점수는 자동입력, 좁은 칸에 보여주기
             auto_score_map = {"패턴1 · 횡보 후 장대양봉": 72, "패턴2 · 전고점 돌파 후 N자형 상승": 78, "패턴3 · 쌍바닥 형성 후 상승": 74, "패턴4 · 볼린저 스퀴즈": 76, "패턴5 · 엔벨로프 하단 반등": 70}
             auto_score = auto_score_map.get(j_pattern_full, 70)
             j_score = c5.number_input("패턴점수", min_value=0, max_value=100, value=auto_score)
-
-            # 매수가 매도가 수익율 한 줄로
             c6, c7, c8 = st.columns(3)
             j_buy = c6.number_input("매수가", min_value=0, value=0)
             j_sell = c7.number_input("매도가", min_value=0, value=0)
             auto_rate_preview = round((j_sell - j_buy) / j_buy * 100, 2) if j_buy > 0 and j_sell > 0 else 0.0
             c8.write("수익율")
             c8.write(f"{auto_rate_preview}%")
-
-            # 수량 옆에 매수금액 한 줄로
             c9, c10 = st.columns(2)
             j_qty = c9.number_input("수량", min_value=1, value=1)
             buy_amount_preview = j_buy * j_qty
             c10.write("매수금액")
             c10.write(f"{buy_amount_preview:,}원 자동계산")
-
-            # 메모 한 줄로
             j_memo = st.text_input("메모")
-
             if submitted:
-                # 패턴 이름만 짧게 저장
                 j_pattern_short = j_pattern_full.split(" ·")[0]
                 buy_amount = j_buy * j_qty
                 profit_amount = (j_sell - j_buy) * j_qty
@@ -152,7 +144,6 @@ elif menu == "매매일지":
                     "메모": j_memo, "win": win
                 })
                 st.rerun()
-
     with right:
         journal = st.session_state["journal"]
         total = len(journal)
@@ -165,21 +156,17 @@ elif menu == "매매일지":
             win_rate = 0.0
             total_profit = 0
             avg_rate = 0.0
-
         s1, s2, s3, s4 = st.columns(4)
         s1.markdown(f'<div class="summary-card">총 매매 수<br><b>{total}회</b></div>', unsafe_allow_html=True)
         s2.markdown(f'<div class="summary-card">승률<br><b>{win_rate}%</b></div>', unsafe_allow_html=True)
         s3.markdown(f'<div class="summary-card">총 수익금<br><b>{total_profit:,}원</b></div>', unsafe_allow_html=True)
         s4.markdown(f'<div class="summary-card">평균 수익률<br><b>{avg_rate}%</b></div>', unsafe_allow_html=True)
         st.write("")
-
         if total == 0:
             st.write("아직 기록이 없어. 왼쪽에서 입력하면 여기에 자동으로 채워져.")
         else:
-            # 표 헤더
             h1, h2, h3, h4, h5, h6, h7, h8, h9 = st.columns([1, 1, 0.8, 0.6, 1, 0.7, 1, 1, 0.5])
             h1.write("**날짜**"); h2.write("**종목**"); h3.write("**패턴**"); h4.write("**수량**"); h5.write("**매수금**"); h6.write("**수익률**"); h7.write("**수익금**"); h8.write("**메모**"); h9.write("**삭제**")
-            # 표 내용 자동 입력
             for idx, j in enumerate(list(journal)):
                 r1, r2, r3, r4, r5, r6, r7, r8, r9 = st.columns([1, 1, 0.8, 0.6, 1, 0.7, 1, 1, 0.5])
                 r1.write(j.get("날짜")); r2.write(j.get("종목")); r3.write(j.get("패턴")); r4.write(f"{j.get('수량')}"); r5.write(f"{j.get('매수금'):,}"); r6.write(f"{j.get('수익률')}%"); r7.write(f"{j.get('수익금'):,}"); r8.write(j.get("메모"))
@@ -208,4 +195,4 @@ elif menu == "패턴기준":
     st.write("패턴5 · 엔벨로프 하단 반등 (KOSPI200만): 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도 구간")
     st.write("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
 
-st.markdown('<div class="footer">Stock Screener © 2026 Daehyung. All rights reserved.</div>', unsafe_allow_html=True)
+st.markdown('<div class="footer">Stock Screener © 2026
