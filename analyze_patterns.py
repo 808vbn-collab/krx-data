@@ -1,12 +1,13 @@
-# analyze_patterns.py - 전체 파일 (고친 빠른 버전)
-# get_market_ohlcv_by_ticker는 날짜 1개만 받음 -> 하루씩 90일치 합치기
+# analyze_patterns.py - 전체 파일 (네이버만, 20개씩 동시 = 2분)
+# pykrx 버림 - KRX 로그인 필요해서 안 됨
+# 네이버 차트 API만 사용
 
 import requests
 import pandas as pd
 import json
 import os
 from datetime import datetime, timedelta
-from pykrx import stock as krx_stock
+from concurrent.futures import ThreadPoolExecutor
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
@@ -29,7 +30,7 @@ def get_ticker_list(market):
             if len(stocks) < 100:
                 break
             page += 1
-            if page > 30:
+            if page > 50:
                 break
         except:
             break
@@ -37,56 +38,48 @@ def get_ticker_list(market):
 
 def get_kospi200_set():
     try:
-        # KOSPI200 종목 리스트
-        lst = krx_stock.get_index_ticker_list("1001")
-        return set(lst)
+        lst = get_ticker_list("KOSPI200")
+        if lst:
+            return set(x["code"] for x in lst)
     except:
-        try:
-            df = krx_stock.get_index_portfolio_deposit_file("1001")
-            return set(df.index.tolist())
-        except:
-            return set()
+        pass
+    return set()
 
-# ============ 2. 주가 가져오기 - 하루씩 90일, 한 번에 전체 종목 ============
+# ============ 2. 네이버 차트 1종목 가져오기 ============
 
-def get_all_ohlcv():
-    # 최근 90 거래일 날짜 만들기
-    dates = []
-    cur = datetime.now()
-    # 150일 전부터 훑어서 평일만 모으기
-    for i in range(150):
-        d = cur - timedelta(days=i)
-        if d.weekday() < 5:  # 월~금
-            dates.append(d.strftime("%Y%m%d"))
-        if len(dates) >= 90:
-            break
-    dates = sorted(dates)
-    print(f"가져올 날짜 수: {len(dates)}일, {dates[0]} ~ {dates[-1]}")
-
-    all_rows = []
-    for d in dates:
-        try:
-            # 여기가 핵심: 날짜 1개 + 시장 1개만 넘김, market= 이라고 안 씀
-            df = krx_stock.get_market_ohlcv_by_ticker(d, "ALL")
-            if df is None or df.empty:
-                continue
-            df = df.reset_index()
-            # 첫 번째 컬럼이 종목코드야
-            first_col = df.columns[0]
-            df = df.rename(columns={first_col: "code"})
-            # 필요한 컬럼만 남기기
-            keep = [c for c in ["code", "시가", "고가", "저가", "종가", "거래량"] if c in df.columns]
-            df = df[keep]
-            df["날짜"] = d
-            all_rows.append(df)
-        except Exception as e:
-            print(f"건너뜀 {d}: {e}")
-            continue
-
-    if not all_rows:
-        return pd.DataFrame()
-    combined = pd.concat(all_rows, ignore_index=True)
-    return combined
+def fetch_one(args):
+    code, start_str, end_str = args
+    url = "https://api.finance.naver.com/siseJson.naver"
+    params = {
+        "symbol": code,
+        "requestType": 1,
+        "startTime": start_str,
+        "endTime": end_str,
+        "timeframe": "day"
+    }
+    try:
+        r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+        txt = r.text.strip()
+        if not txt or txt.startswith("<"):
+            return (code, None)
+        data = json.loads(txt)
+        if len(data) < 2:
+            return (code, None)
+        # 첫 줄은 헤더: ["날짜","시가","고가","저가","종가","거래량",...]
+        rows = data[1:]
+        df = pd.DataFrame(rows, columns=data[0][:len(rows[0])] if len(data[0]) >= 6 else ["날짜","시가","고가","저가","종가","거래량"])
+        # 필요한 컬럼만
+        df = df[["날짜","시가","고가","저가","종가","거래량"]].copy()
+        for c in ["시가","고가","저가","종가","거래량"]:
+            df[c] = pd.to_numeric(df[c], errors="coerce")
+        df = df.dropna()
+        df = df.sort_values("날짜").reset_index(drop=True)
+        # 날짜를 YYYY-MM-DD로
+        df["날짜_str"] = pd.to_datetime(df["날짜"], format="%Y%m%d", errors="coerce").dt.strftime("%Y-%m-%d")
+        df = df.dropna(subset=["날짜_str"])
+        return (code, df)
+    except:
+        return (code, None)
 
 # ============ 3. 지표 ============
 
@@ -272,7 +265,7 @@ def check_p5(df, is_kospi200):
         return None
     return {"pattern": "P5", "score": 30 + 20 + 20 + 20 + 10, "detail": "하단 30 + KOSPI200 20 + RSI 20 + 추세 20 + 반전 10"}
 
-# ============ 5. 메인 ============
+# ============ 5. 메인 - 20개씩 동시 ============
 
 def main():
     print("종목 목록 가져오는 중...")
@@ -283,24 +276,33 @@ def main():
     kospi200 = get_kospi200_set()
     print(f"KOSPI200 수: {len(kospi200)}")
 
-    print("전체 주가 하루씩 가져오는 중...")
-    all_df = get_all_ohlcv()
-    if all_df.empty:
+    end = datetime.now()
+    start = end - timedelta(days=140)
+    s = start.strftime("%Y%m%d")
+    e = end.strftime("%Y%m%d")
+    print(f"네이버 차트 {s} ~ {e}, 20개씩 동시 가져오는 중...")
+
+    codes = list(name_map.keys())
+    args_list = [(c, s, e) for c in codes]
+    fetched = {}
+    with ThreadPoolExecutor(max_workers=20) as ex:
+        for code, df in ex.map(fetch_one, args_list):
+            if df is not None and len(df) >= 60:
+                fetched[code] = df
+    print(f"가져온 종목: {len(fetched)}개")
+
+    if not fetched:
         print("주가 데이터 없음")
         return
-    # 날짜를 YYYY-MM-DD로 바꾸기
-    all_df["날짜_str"] = pd.to_datetime(all_df["날짜"], format="%Y%m%d").dt.strftime("%Y-%m-%d")
-    latest = sorted(all_df["날짜_str"].unique())[-1]
+
+    # 최신일 찾기 - 가장 많은 종목이 가진 마지막 날짜
+    from collections import Counter
+    last_dates = [df.iloc[-1]["날짜_str"] for df in fetched.values()]
+    latest = Counter(last_dates).most_common(1)[0][0]
     print(f"최신일: {latest}")
 
     results = []
-    for code, group in all_df.groupby("code"):
-        if code not in name_map:
-            continue
-        df = group.sort_values("날짜_str").reset_index(drop=True)
-        if len(df) < 60:
-            continue
-        # 최신일이 오늘이 아닌 종목은 제외
+    for code, df in fetched.items():
         if df.iloc[-1]["날짜_str"] != latest:
             continue
         is200 = code in kospi200
