@@ -1,6 +1,5 @@
-# analyze_patterns.py - 전체 파일 (빠른 버전)
-# 데이터: 네이버 목록 + KRX 전체 파일을 한 번에 (1~2분이면 끝남)
-# 패턴: 최종 5개만, 엄격 필터
+# analyze_patterns.py - 전체 파일 (고친 빠른 버전)
+# get_market_ohlcv_by_ticker는 날짜 1개만 받음 -> 하루씩 90일치 합치기
 
 import requests
 import pandas as pd
@@ -11,7 +10,7 @@ from pykrx import stock as krx_stock
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
-# ============ 1. 종목 목록 (네이버, 한 번에 100개씩, 20번만) ============
+# ============ 1. 종목 목록 (네이버) ============
 
 def get_ticker_list(market):
     tickers = []
@@ -37,27 +36,57 @@ def get_ticker_list(market):
     return tickers
 
 def get_kospi200_set():
-    # KOSPI200은 KRX에서 한 번에 가져오기
     try:
-        df = krx_stock.get_index_portfolio_deposit_file("1001")
-        return set(df.index.tolist())
+        # KOSPI200 종목 리스트
+        lst = krx_stock.get_index_ticker_list("1001")
+        return set(lst)
     except:
-        return set()
+        try:
+            df = krx_stock.get_index_portfolio_deposit_file("1001")
+            return set(df.index.tolist())
+        except:
+            return set()
 
-# ============ 2. 주가 한 번에 가져오기 (핵심 - 이게 빨라) ============
+# ============ 2. 주가 가져오기 - 하루씩 90일, 한 번에 전체 종목 ============
 
 def get_all_ohlcv():
-    # KRX 전체 종목을 한 번에 가져오기 - 2,000개를 1번에
-    # 하나씩이 아니라, 전체 파일을 1번에 받는 거야
-    end = datetime.now()
-    start = end - timedelta(days=300)
-    s = start.strftime("%Y%m%d")
-    e = end.strftime("%Y%m%d")
-    print(f"전체 주가 한 번에 가져오는 중: {s} ~ {e}")
-    # pykrx의 전체 조회 - 1번 호출로 전체 종목
-    df = krx_stock.get_market_ohlcv_by_ticker(s, e, market="ALL")
-    # df는 (날짜, 종목코드) 멀티인덱스
-    return df
+    # 최근 90 거래일 날짜 만들기
+    dates = []
+    cur = datetime.now()
+    # 150일 전부터 훑어서 평일만 모으기
+    for i in range(150):
+        d = cur - timedelta(days=i)
+        if d.weekday() < 5:  # 월~금
+            dates.append(d.strftime("%Y%m%d"))
+        if len(dates) >= 90:
+            break
+    dates = sorted(dates)
+    print(f"가져올 날짜 수: {len(dates)}일, {dates[0]} ~ {dates[-1]}")
+
+    all_rows = []
+    for d in dates:
+        try:
+            # 여기가 핵심: 날짜 1개 + 시장 1개만 넘김, market= 이라고 안 씀
+            df = krx_stock.get_market_ohlcv_by_ticker(d, "ALL")
+            if df is None or df.empty:
+                continue
+            df = df.reset_index()
+            # 첫 번째 컬럼이 종목코드야
+            first_col = df.columns[0]
+            df = df.rename(columns={first_col: "code"})
+            # 필요한 컬럼만 남기기
+            keep = [c for c in ["code", "시가", "고가", "저가", "종가", "거래량"] if c in df.columns]
+            df = df[keep]
+            df["날짜"] = d
+            all_rows.append(df)
+        except Exception as e:
+            print(f"건너뜀 {d}: {e}")
+            continue
+
+    if not all_rows:
+        return pd.DataFrame()
+    combined = pd.concat(all_rows, ignore_index=True)
+    return combined
 
 # ============ 3. 지표 ============
 
@@ -243,7 +272,7 @@ def check_p5(df, is_kospi200):
         return None
     return {"pattern": "P5", "score": 30 + 20 + 20 + 20 + 10, "detail": "하단 30 + KOSPI200 20 + RSI 20 + 추세 20 + 반전 10"}
 
-# ============ 5. 메인 - 한 번에 가져와서 빠르게 ============
+# ============ 5. 메인 ============
 
 def main():
     print("종목 목록 가져오는 중...")
@@ -254,28 +283,25 @@ def main():
     kospi200 = get_kospi200_set()
     print(f"KOSPI200 수: {len(kospi200)}")
 
-    print("전체 주가 한 번에 가져오는 중... (이게 1~2분이면 끝남)")
+    print("전체 주가 하루씩 가져오는 중...")
     all_df = get_all_ohlcv()
-    # all_df 인덱스가 (날짜, 종목코드)야
-    dates = sorted(set(all_df.index.get_level_values(0)))
-    latest = dates[-1].strftime("%Y-%m-%d") if hasattr(dates[-1], "strftime") else str(dates[-1])
-    print(f"날짜 목록 200개: {[str(d)[:10] for d in dates[-5:]]}")
-    print(f"최신일 후보: {latest}")
+    if all_df.empty:
+        print("주가 데이터 없음")
+        return
+    # 날짜를 YYYY-MM-DD로 바꾸기
+    all_df["날짜_str"] = pd.to_datetime(all_df["날짜"], format="%Y%m%d").dt.strftime("%Y-%m-%d")
+    latest = sorted(all_df["날짜_str"].unique())[-1]
+    print(f"최신일: {latest}")
 
     results = []
-    # 종목별로 잘라서 패턴 체크
-    for code, group in all_df.groupby(level=1):
+    for code, group in all_df.groupby("code"):
         if code not in name_map:
             continue
-        df = group.reset_index(level=1, drop=True).reset_index()
-        df = df.rename(columns={"index": "날짜"})
-        # 컬럼 이름 맞추기 (pykrx는 시가, 고가, 저가, 종가, 거래량)
+        df = group.sort_values("날짜_str").reset_index(drop=True)
         if len(df) < 60:
             continue
-        # 최신일만 계산 - 마지막 날짜가 latest인 종목만
-        last_date = df.iloc[-1]["날짜"]
-        last_str = last_date.strftime("%Y-%m-%d") if hasattr(last_date, "strftime") else str(last_date)[:10]
-        if last_str != latest:
+        # 최신일이 오늘이 아닌 종목은 제외
+        if df.iloc[-1]["날짜_str"] != latest:
             continue
         is200 = code in kospi200
         for fn in [check_p1, check_p2, check_p3, check_p4]:
