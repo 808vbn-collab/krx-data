@@ -4,7 +4,16 @@ import os
 import pandas as pd
 
 st.set_page_config(page_title="KRX 종목 발굴", layout="wide")
+
+st.markdown('<div style="color:#FFD400; font-size:12px; letter-spacing:2px; font-weight:700;">Stock Screener</div>', unsafe_allow_html=True)
 st.title("KRX 종목 발굴")
+
+st.markdown("""
+<style>
+.stock-card { border: 1px solid #e5e5e5; border-radius: 16px; padding: 16px; margin-bottom: 12px; background: white; }
+.naver-btn { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; text-decoration: none; background: radial-gradient(circle at 30% 30%, #4cd964, #1a9e1a 70%); box-shadow: 0 4px 8px rgba(0,0,0,0.25); }
+</style>
+""", unsafe_allow_html=True)
 
 def load_json(path, default):
     if os.path.exists(path):
@@ -50,11 +59,21 @@ if menu == "발굴종목":
     else:
         for s in stocks:
             kospi200 = "KOSPI200" if s.get("is_kospi200") else ""
-            st.write(f"{s.get('name')} ({s.get('code')}) {kospi200} - {s.get('pattern')} {s.get('pattern_name')} - {s.get('score')}점")
-            st.write(f"{s.get('reason')}")
-            st.write(f"종가 {s.get('close'):,}원 | 등락률 {s.get('change_rate')}% | 거래량 {s.get('volume_ratio')}배")
-            st.write(f"https://finance.naver.com/item/main.naver?code={s.get('code')}")
-            st.write("---")
+            naver_url = f"https://finance.naver.com/item/main.naver?code={s.get('code')}"
+            st.markdown(f"""
+            <div class="stock-card">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div><b>{s.get('name')} ({s.get('code')}) {kospi200}</b></div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <b>{s.get('score')}점</b>
+                  <a class="naver-btn" href="{naver_url}" target="_blank">NAVER</a>
+                </div>
+              </div>
+              <div>{s.get('pattern')} {s.get('pattern_name')}</div>
+              <div>{s.get('reason')}</div>
+              <div>종가 {s.get('close'):,}원 | 등락률 {s.get('change_rate')}% | 거래량 {s.get('volume_ratio')}배</div>
+            </div>
+            """, unsafe_allow_html=True)
 
 elif menu == "매매일지":
     st.write("매매일지는 다음 단계에서 붙일게. 지금은 화면만 뜨는지 확인하는 중이야.")
