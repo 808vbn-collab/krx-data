@@ -236,8 +236,15 @@ elif menu == "백테스트":
         "P4": "패턴4 · 볼린저 스퀴즈",
         "P5": "패턴5 · 엔벨로프 하단 반등",
     }
+    # 제목 전부 가운데
     h1, h2, h3, h4, h5, h6, h7 = st.columns([2.2, 0.9, 0.9, 0.9, 0.9, 0.9, 1.4])
-    h1.write("**패턴명**"); h2.write("**발생 횟수**"); h3.write("**5일 수익률**"); h4.write("**10일 수익률**"); h5.write("**20일 수익률**"); h6.write("**최고 수익률**"); h7.write("**메모**")
+    h1.markdown('<div style="text-align:center"><b>패턴명</b></div>', unsafe_allow_html=True)
+    h2.markdown('<div style="text-align:center"><b>발생 횟수</b></div>', unsafe_allow_html=True)
+    h3.markdown('<div style="text-align:center"><b>5일 수익률</b></div>', unsafe_allow_html=True)
+    h4.markdown('<div style="text-align:center"><b>10일 수익률</b></div>', unsafe_allow_html=True)
+    h5.markdown('<div style="text-align:center"><b>20일 수익률</b></div>', unsafe_allow_html=True)
+    h6.markdown('<div style="text-align:center"><b>최고 수익률</b></div>', unsafe_allow_html=True)
+    h7.markdown('<div style="text-align:center"><b>비고</b></div>', unsafe_allow_html=True)
     for k in ["P1", "P2", "P3", "P4", "P5"]:
         cnt = total_counts[k]
         pattern_details = [d for d in details if d.get("pattern") == k]
@@ -266,19 +273,21 @@ elif menu == "백테스트":
             t5 = "-"; t10 = "-"; t20 = "-"; tpeak = "-"
             avg20_val = None
         if cnt == 0:
-            memo = "아직 발생 없음"
+            bigo = "아직 발생 없음"
         elif avg20_val is None:
-            memo = f"{cnt}회 발굴, 아직 20일 안 지남"
+            bigo = f"{cnt}회 발굴, 아직 20일 안 지남"
         elif avg20_val > 0:
-            memo = f"{cnt}회 발굴, 20일 보유 시 양호"
+            bigo = f"{cnt}회 발굴, 20일 보유 시 양호"
         else:
-            memo = f"{cnt}회 발굴, 20일 보유 시 주의"
+            bigo = f"{cnt}회 발굴, 20일 보유 시 주의"
         r1, r2, r3, r4, r5, r6, r7 = st.columns([2.2, 0.9, 0.9, 0.9, 0.9, 0.9, 1.4])
-        r1.write(pattern_names[k]); r2.write(f"{cnt}회"); r3.write(t5); r4.write(t10); r5.write(t20); r6.write(tpeak); r7.write(memo)
-    st.write("")
-    st.write("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
-    if len(details) == 0:
-        st.write("아직 저장된 발굴 기록이 없어. 위 1번을 먼저 저장하면 내일부터 자동으로 채워져.")
+        r1.markdown(f'<div style="text-align:left">{pattern_names[k]}</div>', unsafe_allow_html=True)
+        r2.markdown(f'<div style="text-align:center">{cnt}회</div>', unsafe_allow_html=True)
+        r3.markdown(f'<div style="text-align:center">{t5}</div>', unsafe_allow_html=True)
+        r4.markdown(f'<div style="text-align:center">{t10}</div>', unsafe_allow_html=True)
+        r5.markdown(f'<div style="text-align:center">{t20}</div>', unsafe_allow_html=True)
+        r6.markdown(f'<div style="text-align:center">{tpeak}</div>', unsafe_allow_html=True)
+        r7.markdown(f'<div style="text-align:center">{bigo}</div>', unsafe_allow_html=True)
 
 elif menu == "패턴기준":
     st.markdown("### 패턴기준")
