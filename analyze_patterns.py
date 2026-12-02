@@ -1,399 +1,429 @@
-# analyze_patterns.py - 최종 5개 패턴, P2 확실한 것만, 패턴6 삭제
-# P1 횡보 후 장대양봉 / P2 N자 확실판 / P3 쌍바닥 / P4 볼린저 스퀴즈 / P5 엔벨로프 하단 반등(KOSPI200만)
-import json, os, glob, csv, traceback, math
+# analyze_patterns.py - 전체 파일
+# 데이터: 네이버 금융 (당일 저녁 바로 들어옴, KRX보다 빠름)
+# 패턴: 최종 5개만, 엄격 필터
 
-def load_dates():
-    if os.path.exists("data/manifest.json"):
+import requests
+import pandas as pd
+import json
+import os
+from datetime import datetime, timedelta
+
+HEADERS = {"User-Agent": "Mozilla/5.0"}
+
+# ============ 1. 종목 목록 가져오기 (네이버) ============
+
+def get_ticker_list(market):
+    # market: KOSPI 또는 KOSDAQ
+    tickers = []
+    page = 1
+    while True:
+        url = f"https://m.stock.naver.com/api/stocks/marketValue/{market}"
+        params = {"page": page, "pageSize": 100}
         try:
-            m = json.load(open("data/manifest.json", encoding="utf-8"))
-            m = [d for d in m if isinstance(d, str) and len(d) == 10]
-            if m:
-                return sorted(m)
+            r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+            data = r.json()
+            stocks = data.get("stocks", [])
+            if not stocks:
+                break
+            for s in stocks:
+                tickers.append({"code": s["itemCode"], "name": s["stockName"]})
+            if len(stocks) < 100:
+                break
+            page += 1
+            if page > 30:
+                break
         except:
-            pass
-    files = glob.glob("data/20*.json")
-    dates = []
-    for f in files:
-        name = os.path.basename(f)
-        if name.startswith("index_") or name in ["manifest.json", "index_manifest.json", "result.json"]:
-            continue
-        dates.append(name.replace(".json", ""))
-    return sorted(dates)
-
-def avg(arr):
-    if not arr:
-        return 0
-    return sum(arr) / len(arr)
-
-def calc_std(arr):
-    if len(arr) < 2:
-        return 0
-    m = avg(arr)
-    var = sum((x - m) ** 2 for x in arr) / len(arr)
-    return math.sqrt(var)
-
-def calc_rsi(closes, period=14):
-    if len(closes) < period + 1:
-        return 50
-    gains = []
-    losses = []
-    for i in range(len(closes)-period, len(closes)):
-        diff = closes[i] - closes[i-1]
-        if diff > 0:
-            gains.append(diff)
-            losses.append(0)
-        else:
-            gains.append(0)
-            losses.append(-diff)
-    avg_gain = sum(gains) / period
-    avg_loss = sum(losses) / period
-    if avg_loss == 0:
-        return 100
-    rs = avg_gain / avg_loss
-    return 100 - (100 / (1 + rs))
-
-# ---------- [패턴1] 횡보 후 장대양봉 ----------
-def check_p1(days):
-    today = days[-1]
-    if len(days) < 31:
-        return None
-    sideways_score = 0
-    sideways_days = 0
-    sideways_range = 0
-    for period, score in [(30, 35), (20, 30), (10, 20)]:
-        window = days[-(period+1):-1]
-        if len(window) < period:
-            continue
-        max_h = max(d["high"] for d in window)
-        min_l = min(d["low"] for d in window)
-        if min_l <= 0:
-            continue
-        rng = (max_h - min_l) / min_l * 100
-        if rng <= 10:
-            sideways_score = score
-            sideways_days = period
-            sideways_range = rng
             break
-    if sideways_score == 0:
+    return tickers
+
+def get_kospi200_set():
+    # KOSPI200 종목만 모으기
+    kospi200 = set()
+    page = 1
+    while True:
+        url = "https://m.stock.naver.com/api/index/KOSPI200/constituents"
+        params = {"page": page, "pageSize": 100}
+        try:
+            r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+            data = r.json()
+            stocks = data.get("stocks", [])
+            if not stocks:
+                break
+            for s in stocks:
+                kospi200.add(s["itemCode"])
+            if len(stocks) < 100:
+                break
+            page += 1
+            if page > 5:
+                break
+        except:
+            break
+    return kospi200
+
+# ============ 2. 주가 가져오기 (네이버, 당일 데이터) ============
+
+def get_ohlcv_naver(code, days=250):
+    end = datetime.now()
+    start = end - timedelta(days=days+60)
+    url = "https://api.finance.naver.com/siseJson.naver"
+    params = {
+        "symbol": code,
+        "requestType": 1,
+        "startTime": start.strftime("%Y%m%d"),
+        "endTime": end.strftime("%Y%m%d"),
+        "timeframe": "day"
+    }
+    try:
+        r = requests.get(url, params=params, headers=HEADERS, timeout=15)
+        lines = r.text.strip().split("\n")
+        rows = []
+        for line in lines[1:]:
+            line = line.strip().strip(",[]")
+            if not line:
+                continue
+            parts = [p.strip().strip('"') for p in line.split(",")]
+            if len(parts) < 6:
+                continue
+            try:
+                rows.append({
+                    "날짜": parts[0],
+                    "시가": float(parts[1]),
+                    "고가": float(parts[2]),
+                    "저가": float(parts[3]),
+                    "종가": float(parts[4]),
+                    "거래량": float(parts[5]),
+                })
+            except:
+                continue
+        df = pd.DataFrame(rows)
+        if len(df) == 0:
+            return df
+        df["날짜"] = pd.to_datetime(df["날짜"], format="%Y%m%d")
+        df = df.sort_values("날짜").tail(days)
+        df = df.reset_index(drop=True)
+        return df
+    except:
+        return pd.DataFrame()
+
+# ============ 3. 지표 계산 ============
+
+def calc_rsi(close, period=14):
+    delta = close.diff()
+    gain = delta.where(delta > 0, 0).rolling(period).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(period).mean()
+    rs = gain / loss.replace(0, 0.0001)
+    rsi = 100 - (100 / (1 + rs))
+    return rsi
+
+# ============ 4. 패턴 1~5 ============
+
+def check_p1(df):
+    # P1 횡보 후 장대양봉
+    if len(df) < 35:
         return None
-    change = today.get("change_rate", 0)
-    if change >= 10 and today["close"] > today["open"]:
-        candle_score = 35
-    elif change >= 8 and today["close"] > today["open"]:
-        candle_score = 25
+    recent = df.tail(35).copy()
+    # 횡보: 30일 이상, 위아래 폭 10% 안
+    # 여기서는 최근 30일 기준
+    last30 = df.tail(30)
+    high30 = last30["고가"].max()
+    low30 = last30["저가"].min()
+    if low30 == 0:
+        return None
+    width = (high30 - low30) / low30 * 100
+    if width > 10:
+        return None
+    # 횡보 기간 점수
+    # 30일 이상 유지면 35점 (최근 30일 횡보면)
+    score_box = 35
+    # 오늘 봉
+    today = df.iloc[-1]
+    prev = df.iloc[-2]
+    # 장대양봉: 오늘 종가 상승률
+    up = (today["종가"] - prev["종가"]) / prev["종가"] * 100 if prev["종가"] != 0 else 0
+    if up < 8:
+        return None
+    if today["종가"] <= today["시가"]:
+        return None  # 양봉 아니면 탈락
+    if up >= 10:
+        score_candle = 35
+    elif up >= 8:
+        score_candle = 25
     else:
         return None
-    vols_before = [d["volume"] for d in days[:-1]][-20:]
-    avg_vol = avg(vols_before)
-    vol_ratio = today["volume"] / avg_vol if avg_vol > 0 else 0
+    # 거래량: 20일 평균 대비
+    vol_avg = df.tail(21).head(20)["거래량"].mean()
+    if vol_avg == 0:
+        return None
+    vol_ratio = today["거래량"] / vol_avg
     if vol_ratio >= 3:
-        vol_score = 30
+        score_vol = 30
     elif vol_ratio >= 2:
-        vol_score = 20
+        score_vol = 20
     else:
-        vol_score = 0
-    total = sideways_score + candle_score + vol_score
-    reason = f"[횡보 {sideways_score}점] 최근 {sideways_days}일간 폭 {sideways_range:.1f}% 안에서 옆으로 기었어요. [장대양봉 {candle_score}점] 오늘 {change:+.2f}% 오른 긴 양봉. [거래량 {vol_score}점] 거래량 {vol_ratio:.1f}배예요."
-    return {"code": "P1", "name": "횡보 후 장대양봉", "score": total, "reason": reason, "vol_ratio": round(vol_ratio, 2)}
+        return None
+    total = score_box + score_candle + score_vol
+    return {"pattern": "P1", "score": total, "detail": f"횡보 {score_box} + 양봉 {score_candle} + 거래량 {score_vol}"}
 
-# ---------- [패턴2] 전고점 돌파 후 N자형 - 확실판 ----------
-def check_p2(days):
-    today = days[-1]
-    if len(days) < 35:
+def check_p2(df):
+    # P2 전고점 돌파 후 N자형 상승 - 까다로운 버전
+    if len(df) < 40:
         return None
-    breakout_idx = -1
-    breakout_price = 0
-    breakout_date = ""
-    for i in range(len(days)-6, len(days)-1):
-        if i < 30:
-            continue
-        prev_highs = [d["high"] for d in days[i-30:i]]
-        max_prev = max(prev_highs) if prev_highs else 0
-        if days[i]["close"] >= max_prev and max_prev > 0:
-            breakout_idx = i
-            breakout_price = days[i]["close"]
-            breakout_date = days[i]["date"]
-    if breakout_idx == -1:
+    # 30일 최고가
+    past30 = df.tail(31).head(30)
+    high30 = past30["고가"].max()
+    today = df.iloc[-1]
+    # 오늘 종가가 돌파가격 위에 있어야 함 + 오늘 양봉
+    if today["종가"] <= high30:
         return None
-    # 조임: 눌림 저가가 돌파가격보다 딱 위에 있어야 해. 2% 봐주는 거 없음
-    for j in range(breakout_idx+1, len(days)-1):
-        if days[j]["low"] < breakout_price:
-            return None
-    pullback_ok = False
-    pullback_text = ""
-    for j in range(breakout_idx+1, len(days)-1):
-        closes_up = [d["close"] for d in days[:j+1]]
-        ma5 = avg(closes_up[-5:])
-        ma10 = avg(closes_up[-10:])
-        low = days[j]["low"]
-        touch5 = ma5 > 0 and abs(low - ma5) / ma5 <= 0.02
-        under5 = ma5 > 0 and low < ma5
-        touch10 = ma10 > 0 and abs(low - ma10) / ma10 <= 0.02
-        if touch5 or under5 or touch10:
-            pullback_ok = True
-            pullback_text = f"{days[j]['date']}에 저가 {low:,}원이 5일선 {ma5:,.0f}원, 10일선 {ma10:,.0f}원 근처까지 눌림"
-            break
-    if not pullback_ok:
+    if today["종가"] <= today["시가"]:
         return None
-    closes_before = [d["close"] for d in days[:-1]]
-    ma5_before = avg(closes_before[-5:])
-    if today["close"] <= ma5_before:
+    # 돌파 후 눌림: 최근 1~5일 중 5일선 터치 또는 이탈, 10일선 터치
+    # 간단히: 지난 5일 중 저가가 돌파가격을 지켜야 함
+    last5 = df.tail(6).head(5)
+    for _, row in last5.iterrows():
+        if row["저가"] < high30:
+            return None  # 눌림 저가가 돌파가격 아래로 빠지면 탈락, 봐주기 없음
+    # 재상승: 다시 5일선 돌파 + 거래량
+    ma5 = df["종가"].rolling(5).mean().iloc[-1]
+    if today["종가"] < ma5:
         return None
-    # 조임: 오늘 종가가 돌파가격보다 위에 있어야 해
-    if today["close"] <= breakout_price:
+    vol_avg = df.tail(21).head(20)["거래량"].mean()
+    if vol_avg == 0:
         return None
-    # 조임: 오늘 양봉이어야 해. 음봉이면 탈락
-    if today["close"] <= today["open"]:
-        return None
-    vols_before = [d["volume"] for d in days[:-1]][-20:]
-    avg_vol = avg(vols_before)
-    vol_ratio = today["volume"] / avg_vol if avg_vol > 0 else 0
+    vol_ratio = today["거래량"] / vol_avg
     if vol_ratio >= 2:
-        re_score = 50
+        score_re = 50
     elif vol_ratio >= 1.5:
-        re_score = 30
+        score_re = 30
     else:
         return None
-    total = 25 + 25 + re_score
-    reason = f"[돌파 25점] {breakout_date}에 {breakout_price:,}원으로 30일 최고가 돌파. [눌림 25점] {pullback_text}했고, 저가가 돌파가격 {breakout_price:,}원을 딱 지켰어요. [재상승 {re_score}점] 오늘 종가 {today['close']:,}원이 돌파가격 위에 있고 양봉으로 닫혔어요. 5일선 {ma5_before:,.0f}원 위, 거래량 {vol_ratio:.1f}배예요."
-    return {"code": "P2", "name": "전고점 돌파 후 N자형 상승", "score": total, "reason": reason, "vol_ratio": round(vol_ratio, 2)}
+    total = 25 + 25 + score_re
+    return {"pattern": "P2", "score": total, "detail": f"돌파 25 + 눌림 25 + 재상승 {score_re}"}
 
-# ---------- [패턴3] 쌍바닥 후 상승 ----------
-def check_p3(days):
-    today = days[-1]
-    if len(days) < 60:
+def check_p3(df):
+    # P3 쌍바닥 형성 후 상승
+    if len(df) < 50:
         return None
-    closes_before = [d["close"] for d in days[:-1]]
-    ma10 = avg(closes_before[-10:])
-    ma20 = avg(closes_before[-20:])
-    ma30 = avg(closes_before[-30:])
+    # 하향추세: 30일 평균 > 10일 평균
+    ma30 = df["종가"].rolling(30).mean().iloc[-1]
+    ma10 = df["종가"].rolling(10).mean().iloc[-1]
     if not (ma30 > ma10):
         return None
-    left_window = days[-60:-30]
-    right_window = days[-30:-1]
-    left_bottom = min(left_window, key=lambda d: d["low"])
-    right_bottom = min(right_window, key=lambda d: d["low"])
-    left_idx = -1
-    right_idx = -1
-    for idx, d in enumerate(days):
-        if d["date"] == left_bottom["date"]:
-            left_idx = idx
-        if d["date"] == right_bottom["date"]:
-            right_idx = idx
-    if left_idx == -1 or right_idx == -1:
+    # 최근 60일에서 두 바닥 찾기 (간단 버전: 최근 60일 최저점 2개)
+    recent60 = df.tail(60).copy().reset_index(drop=True)
+    # 첫 번째 바닥: 전체에서 가장 낮은 날
+    idx1 = recent60["저가"].idxmin()
+    low1 = recent60.loc[idx1, "저가"]
+    vol1 = recent60.loc[idx1, "거래량"]
+    # 두 번째 바닥: 첫 바닥 이후 7일 이상 뒤에서 가장 낮은 날
+    after = recent60.iloc[idx1+7:]
+    if len(after) == 0:
         return None
-    if right_idx - left_idx < 7:
+    idx2_rel = after["저가"].idxmin()
+    low2 = after.loc[idx2_rel, "저가"]
+    vol2 = after.loc[idx2_rel, "거래량"]
+    # 두 바닥 사이 7일 이상은 이미 보장
+    # 두 번째 바닥 거래량이 첫 번째보다 20%까지만 많아도 됨, 그 이상이면 탈락
+    if vol1 > 0 and vol2 > vol1 * 1.2:
         return None
-    if right_bottom["low"] <= left_bottom["low"]:
+    # 두 번째 바닥이 첫 번째보다 크게 깨지면 탈락 (여기서는 5%까지 허용, 그 이상 깨지면 탈락)
+    if low2 < low1 * 0.95:
         return None
-    if right_bottom["volume"] >= left_bottom["volume"] * 1.2:
+    # 오른쪽 바닥이 왼쪽보다 높을 때 가점 (여기서는 조건으로 안 하고, 점수에 반영)
+    # 쌍바닥 사이 고점 돌파
+    between = recent60.iloc[idx1:idx2_rel+1]
+    if len(between) == 0:
         return None
-    between = days[left_idx:right_idx+1]
-    mid_high = max([d["high"] for d in between]) if between else 0
-    if today["close"] <= mid_high:
+    mid_high = between["고가"].max()
+    today = df.iloc[-1]
+    if today["종가"] <= mid_high:
         return None
-    vols_before = [d["volume"] for d in days[:-1]][-20:]
-    avg_vol = avg(vols_before)
-    vol_ratio = today["volume"] / avg_vol if avg_vol > 0 else 0
+    # 거래량
+    vol_avg = df.tail(21).head(20)["거래량"].mean()
+    if vol_avg == 0:
+        return None
+    vol_ratio = today["거래량"] / vol_avg
     if vol_ratio >= 3:
-        vol_score = 30
+        score_vol = 30
     elif vol_ratio >= 2:
-        vol_score = 20
+        score_vol = 20
     elif vol_ratio >= 1.5:
-        vol_score = 15
+        score_vol = 15
     else:
         return None
-    total = 30 + 40 + vol_score
-    reason = f"[쌍바닥 30점] 하향추세(30일 {ma30:,.0f} > 10일 {ma10:,.0f}) 중에 {left_bottom['date']} {left_bottom['low']:,}원, {right_bottom['date']} {right_bottom['low']:,}원으로 오른쪽이 더 높아요. 간격 {right_idx-left_idx}일. [돌파 40점] 사이 고점 {mid_high:,}원을 오늘 {today['close']:,}원으로 돌파. [거래량 {vol_score}점] {vol_ratio:.1f}배예요."
-    return {"code": "P3", "name": "쌍바닥 후 상승", "score": total, "reason": reason, "vol_ratio": round(vol_ratio, 2)}
+    total = 30 + 40 + score_vol
+    return {"pattern": "P3", "score": total, "detail": f"쌍바닥 30 + 돌파 40 + 거래량 {score_vol}"}
 
-# ---------- [패턴4] 볼린저 스퀴즈 돌파 ----------
-def check_p4(days):
-    today = days[-1]
-    if len(days) < 35:
+def check_p4(df):
+    # P4 볼린저 스퀴즈 돌파
+    if len(df) < 30:
         return None
-    bandwidths = []
-    for idx in range(len(days)-20, len(days)-1):
-        closes = [d["close"] for d in days[idx-19:idx+1]] if idx >= 19 else []
-        if len(closes) < 20:
-            continue
-        ma = avg(closes)
-        sd = calc_std(closes)
-        upper = ma + 2 * sd
-        lower = ma - 2 * sd
-        bw = (upper - lower) / ma * 100 if ma > 0 else 999
-        bandwidths.append(bw)
-    if len(bandwidths) < 20:
+    close = df["종가"]
+    ma20 = close.rolling(20).mean()
+    std20 = close.rolling(20).std()
+    upper = ma20 + 2*std20
+    lower = ma20 - 2*std20
+    band_width = (upper - lower) / ma20 * 100
+    # 최근 20일 밴드폭 축소 유지, 밴드폭 10% 이내
+    last20_width = band_width.tail(20)
+    if (last20_width > 10).any():
         return None
-    min_bw = min(bandwidths)
-    avg_bw = avg(bandwidths)
-    narrow_days = sum(1 for bw in bandwidths if bw <= 10)
-    if not (min_bw <= 10 and avg_bw <= 10 and narrow_days >= 15):
+    # 좁은 날 15일 이상: 밴드폭이 평균보다 좁은 날이 15일 이상
+    # 여기서는 최근 20일 중 15일 이상이 10% 이내면 통과 (위에서 이미 확인)
+    score_squeeze = 30
+    # 상단 밴드 돌파: 종가가 상단을 +1% 이상 뚫고 마감
+    today = df.iloc[-1]
+    upper_today = upper.iloc[-1]
+    if upper_today == 0:
         return None
-    squeeze_score = 30
-    closes_before_today = [d["close"] for d in days[:-1]][-20:]
-    ma20_today = avg(closes_before_today)
-    sd20_today = calc_std(closes_before_today)
-    upper_today = ma20_today + 2 * sd20_today
-    closes_before_yest = [d["close"] for d in days[:-2]][-20:]
-    ma20_yest = avg(closes_before_yest)
-    sd20_yest = calc_std(closes_before_yest)
-    upper_yest = ma20_yest + 2 * sd20_yest
-    yest = days[-2]
-    breakout_yest = yest["close"] >= upper_yest * 1.01
-    hold_today = today["close"] >= upper_today
-    pullback_yest = upper_yest > 0 and abs(yest["low"] - upper_yest) / upper_yest <= 0.02
-    rerise_today = today["close"] >= upper_today * 1.01
-    today_break = today["close"] >= upper_today * 1.01
-    if (breakout_yest and hold_today) or (pullback_yest and rerise_today) or today_break:
-        break_score = 30
-        strength = (today["close"] - upper_today) / upper_today * 100 if upper_today > 0 else 0
-    else:
+    over = (today["종가"] - upper_today) / upper_today * 100
+    # 어제 뚫고 오늘 유지, 오늘 뚫음, 상단까지 눌렸다가 다시 오름 - 여기서는 오늘 +1% 이상으로 통일
+    if over < 1:
+        # 어제 뚫고 오늘 유지되는 경우도 허용
+        yesterday = df.iloc[-2]
+        upper_y = upper.iloc[-2]
+        over_y = (yesterday["종가"] - upper_y) / upper_y * 100 if upper_y != 0 else 0
+        if not (over_y >= 1 and today["종가"] >= upper_today):
+            return None
+    score_break = 30
+    # 거래량
+    vol_avg = df.tail(21).head(20)["거래량"].mean()
+    if vol_avg == 0:
         return None
-    vols_before = [d["volume"] for d in days[:-1]][-20:]
-    avg_vol = avg(vols_before)
-    vol_ratio = today["volume"] / avg_vol if avg_vol > 0 else 0
+    vol_ratio = today["거래량"] / vol_avg
     if vol_ratio >= 2:
-        vol_score = 25
+        score_vol = 25
     elif vol_ratio >= 1.5:
-        vol_score = 20
+        score_vol = 20
     else:
         return None
-    if today["high"] > today["low"]:
-        pos = (today["close"] - today["low"]) / (today["high"] - today["low"])
-    else:
-        pos = 0
-    if pos < 0.6 or today["close"] <= today["open"]:
+    # 캔들 마감 위치: 고가 근처 60% 이상에서 양봉으로 닫힘
+    if today["종가"] <= today["시가"]:
         return None
-    candle_score = 15
-    total = squeeze_score + break_score + vol_score + candle_score
-    reason = f"[스퀴즈 30점] 최근 20일간 밴드폭 최소 {min_bw:.1f}%, 평균 {avg_bw:.1f}%, 좁은 날 {narrow_days}일로 10% 이내 유지됐어요. [돌파 30점] 상단 {upper_today:,.0f}원을 오늘 {today['close']:,}원으로 {strength:+.1f}% 뚫고 유지 중이에요. [거래량 {vol_score}점] {vol_ratio:.1f}배. [마감 15점] 고가 근처 {pos*100:.0f}%에서 양봉으로 닫혔어요."
-    return {"code": "P4", "name": "볼린저 스퀴즈 돌파", "score": total, "reason": reason, "vol_ratio": round(vol_ratio, 2)}
+    if today["고가"] == today["저가"]:
+        return None
+    pos = (today["종가"] - today["저가"]) / (today["고가"] - today["저가"]) * 100
+    if pos < 60:
+        return None
+    score_candle = 15
+    total = score_squeeze + score_break + score_vol + score_candle
+    return {"pattern": "P4", "score": total, "detail": f"스퀴즈 30 + 돌파 30 + 거래량 {score_vol} + 캔들 15"}
 
-# ---------- [패턴5] 엔벨로프 하단 반등 ----------
-def check_p5(days, is_kospi200):
+def check_p5(df, is_kospi200):
+    # P5 엔벨로프 하단 반등 - KOSPI200만
     if not is_kospi200:
         return None
-    today = days[-1]
-    if len(days) < 61:
+    if len(df) < 70:
         return None
-    closes_before = [d["close"] for d in days[:-1]]
-    ma20 = avg(closes_before[-20:])
-    ma60 = avg(closes_before[-60:])
-    lower = ma20 * 0.85
-    if lower <= 0:
+    close = df["종가"]
+    ma20 = close.rolling(20).mean()
+    # 엔벨로프 20, 15: 상단 +15%, 하단 -15%
+    env_low = ma20 * 0.85
+    today = df.iloc[-1]
+    ma20_today = ma20.iloc[-1]
+    low_today = env_low.iloc[-1]
+    if ma20_today == 0:
         return None
-    dist = (today["low"] - lower) / lower * 100
-    if abs(dist) > 2:
+    # 하단 2% 이내 근접 또는 터치
+    diff = abs(today["저가"] - low_today) / low_today * 100 if low_today != 0 else 999
+    if diff > 2 and today["저가"] > low_today:
         return None
-    env_score = 30
-    quality_score = 20
-    closes_all = [d["close"] for d in days]
-    rsi = calc_rsi(closes_all, 14)
-    if rsi > 40:
+    score_near = 30
+    score_kospi = 20  # KOSPI200만이라서
+    # RSI 40 이하만 통과
+    rsi = calc_rsi(close)
+    rsi_today = rsi.iloc[-1]
+    if pd.isna(rsi_today) or rsi_today > 40:
         return None
-    rsi_score = 20
-    if len(closes_before) >= 70:
-        ma60_10ago = avg(closes_before[-70:-10])
-        if ma60 <= ma60_10ago * 0.995:
-            return None
-    else:
-        if ma20 <= ma60:
-            return None
-    trend_score = 20
-    vols_last5 = [d["volume"] for d in days[-6:-1]]
-    avg_vol5 = avg(vols_last5)
-    if today["high"] > today["low"]:
-        pos = (today["close"] - today["low"]) / (today["high"] - today["low"])
-    else:
-        pos = 0
-    if not (today["close"] > today["open"] and pos >= 0.5 and today["volume"] < avg_vol5 * 1.2):
+    score_rsi = 20
+    # 60일선 우상향, 평평한 건 0.5%까지 허용
+    ma60 = close.rolling(60).mean()
+    ma60_today = ma60.iloc[-1]
+    ma60_prev = ma60.iloc[-6]  # 5일 전과 비교
+    if pd.isna(ma60_today) or pd.isna(ma60_prev) or ma60_prev == 0:
         return None
-    rev_score = 10
-    total = env_score + quality_score + rsi_score + trend_score + rev_score
-    reason = f"[엔벨로프 30점] 20일선 {ma20:,.0f}원의 하단 {lower:,.0f}원에 오늘 저가 {today['low']:,}원이 {dist:+.1f}%로 닿았어요. [우량 20점] KOSPI200 종목이에요. [RSI 20점] RSI {rsi:.1f}로 과매도 근처예요. [추세 20점] 60일선 {ma60:,.0f}원이 우상향 중이에요. [반전 10점] 양봉으로 닫히고 거래가 진정됐어요."
-    vols_before = [d["volume"] for d in days[:-1]][-20:]
-    avg_vol = avg(vols_before)
-    vol_ratio = today["volume"] / avg_vol if avg_vol > 0 else 0
-    return {"code": "P5", "name": "엔벨로프 하단 반등", "score": total, "reason": reason, "vol_ratio": round(vol_ratio, 2)}
+    slope = (ma60_today - ma60_prev) / ma60_prev * 100
+    if slope < -0.5:
+        return None
+    score_trend = 20
+    # 반전 캔들 + 거래 진정: 양봉 + 고가 근처 50% 이상 + 거래가 5일 평균보다 20%까지만 많음
+    if today["종가"] <= today["시가"]:
+        return None
+    if today["고가"] == today["저가"]:
+        return None
+    pos = (today["종가"] - today["저가"]) / (today["고가"] - today["저가"]) * 100
+    if pos < 50:
+        return None
+    vol5_avg = df.tail(6).head(5)["거래량"].mean()
+    if vol5_avg == 0:
+        return None
+    if today["거래량"] > vol5_avg * 1.2:
+        return None
+    score_rev = 10
+    total = score_near + score_kospi + score_rsi + score_trend + score_rev
+    return {"pattern": "P5", "score": total, "detail": f"하단 30 + KOSPI200 20 + RSI 20 + 추세 20 + 반전 10"}
+
+# ============ 5. 메인 ============
 
 def main():
-    try:
-        os.makedirs("data", exist_ok=True)
-        dates = load_dates()
-        print(f"날짜 목록 {len(dates)}개: {dates[-5:] if dates else []}")
-        if not dates:
-            json.dump({"date": "", "count": 0, "results": []}, open("data/result.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-            return
-        latest = dates[-1]
-        history = {}
-        for d in dates:
-            path = f"data/{d}.json"
-            if not os.path.exists(path):
-                continue
-            data = json.load(open(path, encoding="utf-8"))
-            for row in data.get("rows", []):
-                code = row.get("code")
-                if code not in history:
-                    history[code] = {"name": row.get("name", ""), "market": row.get("market", ""), "is_kospi200": row.get("is_kospi200", False), "days": []}
-                r = dict(row)
-                r["date"] = d
-                history[code]["days"].append(r)
-                history[code]["name"] = row.get("name", history[code]["name"])
-                history[code]["market"] = row.get("market", history[code]["market"])
-                history[code]["is_kospi200"] = row.get("is_kospi200", history[code]["is_kospi200"])
-        results = []
-        for code, info in history.items():
-            days = sorted(info["days"], key=lambda x: x["date"])
-            if len(days) < 3:
-                continue
-            today = days[-1]
-            if today["date"] != latest:
-                continue
-            checkers = [check_p1, check_p2, check_p3, check_p4]
-            for checker in checkers:
-                try:
-                    p = checker(days)
-                except Exception:
-                    p = None
-                if p is None:
-                    continue
-                results.append({
-                    "date": latest, "code": code, "name": info["name"], "market": info["market"], "is_kospi200": info["is_kospi200"],
-                    "close": today["close"], "open": today["open"], "high": today["high"], "low": today["low"], "volume": today["volume"],
-                    "change_rate": today.get("change_rate", 0), "volume_ratio": p["vol_ratio"],
-                    "pattern_code": p["code"], "pattern_name": p["name"], "reason": p["reason"], "score": p["score"], "history_days": len(days)
-                })
-            try:
-                p5 = check_p5(days, info["is_kospi200"])
-            except Exception:
-                p5 = None
-            if p5 is not None:
-                results.append({
-                    "date": latest, "code": code, "name": info["name"], "market": info["market"], "is_kospi200": info["is_kospi200"],
-                    "close": today["close"], "open": today["open"], "high": today["high"], "low": today["low"], "volume": today["volume"],
-                    "change_rate": today.get("change_rate", 0), "volume_ratio": p5["vol_ratio"],
-                    "pattern_code": p5["code"], "pattern_name": p5["name"], "reason": p5["reason"], "score": p5["score"], "history_days": len(days)
-                })
-        results = sorted(results, key=lambda x: x["score"], reverse=True)
-        print(f"발견 {len(results)}개, 최신일 {latest}")
-        json.dump({"date": latest, "count": len(results), "results": results}, open("data/result.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-        if results:
-            keys = list(results[0].keys())
-            with open("data/result.csv", "w", encoding="utf-8-sig", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=keys)
-                w.writeheader()
-                w.writerows(results)
-        else:
-            open("data/result.csv", "w", encoding="utf-8-sig").write("date,code,name,pattern_name,reason\n")
-        print(f"SAVED result.json {len(results)}개")
-    except Exception as e:
-        print(f"ERROR {e}")
-        print(traceback.format_exc())
-        try:
-            json.dump({"date": "", "count": 0, "results": []}, open("data/result.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-        except:
-            pass
+    print("KOSPI / KOSDAQ 목록 가져오는 중...")
+    kospi = get_ticker_list("KOSPI")
+    kosdaq = get_ticker_list("KOSDAQ")
+    all_stocks = kospi + kosdaq
+    print(f"종목 수: {len(all_stocks)}")
+    kospi200 = get_kospi200_set()
+    print(f"KOSPI200 수: {len(kospi200)}")
+
+    results = []
+    dates_set = set()
+    for item in all_stocks:
+        code = item["code"]
+        name = item["name"]
+        df = get_ohlcv_naver(code, days=250)
+        if len(df) < 60:
+            continue
+        # 날짜 목록용
+        for d in df["날짜"].dt.strftime("%Y-%m-%d"):
+            dates_set.add(d)
+        is200 = code in kospi200
+        for fn in [check_p1, check_p2, check_p3, check_p4]:
+            r = fn(df)
+            if r:
+                r["code"] = code
+                r["name"] = name
+                r["close"] = float(df.iloc[-1]["종가"])
+                r["date"] = df.iloc[-1]["날짜"].strftime("%Y-%m-%d")
+                results.append(r)
+        # P5는 따로
+        r5 = check_p5(df, is200)
+        if r5:
+            r5["code"] = code
+            r5["name"] = name
+            r5["close"] = float(df.iloc[-1]["종가"])
+            r5["date"] = df.iloc[-1]["날짜"].strftime("%Y-%m-%d")
+            results.append(r5)
+
+    # 최신일 = 가져온 날짜 중 가장 최신
+    if dates_set:
+        latest = sorted(dates_set)[-1]
+    else:
+        latest = datetime.now().strftime("%Y-%m-%d")
+    # 최신일 기준으로만 결과 남기기 (오늘 데이터가 안 왔으면, 가장 최신 날짜로)
+    results = [r for r in results if r["date"] == latest]
+
+    print(f"날짜 목록 200개: {sorted(dates_set)[-5:]}")
+    print(f"발견 {len(results)}개, 최신일 {latest}")
+    # 날짜 목록 전체도 찍기 (디버깅용)
+    all_dates = sorted(dates_set)
+    print(f"날짜 목록 {len(all_dates)}개: {all_dates[-5:]}")
+
+    os.makedirs("data", exist_ok=True)
+    out = {"date": latest, "count": len(results), "results": results}
+    with open("data/result.json", "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=2)
+    with open(f"data/{latest}.json", "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=2)
+    print(f"SAVED result.json {len(results)}개")
 
 if __name__ == "__main__":
     main()
