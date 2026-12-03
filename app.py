@@ -12,7 +12,7 @@ st.markdown("""
 .big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
 .count-line { font-size:16px; margin:10px 0; }
-.date-text { font-size:18px; font-weight:600; white-space:nowrap; }
+.date-text { font-size:18px; font-weight:600; white-space:nowrap; margin-top:0 !important; padding-top:0 !important; }
 .footer { text-align:center; color:#888; font-size:13px; margin-top:40px; }
 div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] {
     background: transparent !important;
@@ -27,6 +27,10 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
 /* 카드 사이 열간격 최대한 좁히기 */
 div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
 div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !important; }
+/* 제목이랑 기준일 사이 간격 좁히기 - 구분선 여백 제거 */
+hr { margin: 2px 0 !important; }
+div[data-testid="stDivider"] { margin: 2px 0 !important; padding: 0 !important; }
+div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
 .refresh-btn {
     display: inline-flex !important;
     align-items: center !important;
