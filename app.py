@@ -7,7 +7,6 @@ st.set_page_config(page_title="KRX 종목발굴", layout="wide")
 # --- 디자인 ---
 st.markdown("""
 <style>
-/* 영어: 한 칸 들여쓰기 + 제목이랑 간격 벌리기 */
 .english-top { font-size:13px !important; letter-spacing:3px; color:#a0a0a0; margin:0 0 8px 0 !important; padding-left:12px !important; }
 .big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:2px 0 0 0 !important; padding:0; }
 .big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
@@ -25,10 +24,9 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
     padding: 14px;
     margin-bottom: 12px;
 }
-/* 4개 버튼 사이 간격 50% 축소 */
-div[data-testid="stHorizontalBlock"] { gap: 0.25rem !important; }
-div[data-testid="column"] { padding-left: 2px !important; padding-right: 2px !important; }
-/* 새로고침 버튼 - 넓이 50%, 높이 60% (38px -> 23px) */
+/* 카드 사이 열간격 최대한 좁히기 */
+div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
+div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !important; }
 .refresh-btn {
     display: inline-flex !important;
     align-items: center !important;
@@ -46,7 +44,6 @@ div[data-testid="column"] { padding-left: 2px !important; padding-right: 2px !im
     white-space: nowrap !important;
 }
 .refresh-btn:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
-/* 카드 안 네이버 버튼 - 높이 24px, 코드 옆 3칸 띄우기 */
 .naver-inline {
     display: inline-flex !important;
     align-items: center !important;
@@ -69,6 +66,7 @@ div[data-testid="column"] { padding-left: 2px !important; padding-right: 2px !im
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
+JOURNAL_PATH = os.path.join(DATA_DIR, "journal.json")
 
 def load_json(name):
     p = os.path.join(DATA_DIR, name)
@@ -80,6 +78,23 @@ def load_json(name):
             return None
     return None
 
+def load_journal():
+    if os.path.exists(JOURNAL_PATH):
+        try:
+            with open(JOURNAL_PATH, encoding="utf-8") as f:
+                return json.load(f)
+        except:
+            return []
+    return []
+
+def save_journal(journal):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(JOURNAL_PATH, "w", encoding="utf-8") as f:
+            json.dump(journal, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"journal 저장 실패: {e}")
+
 result = load_json("result.json")
 hist = load_json("discovery_history.json") or []
 details = load_json("discovery_details.json") or []
@@ -87,7 +102,9 @@ details = load_json("discovery_details.json") or []
 if "menu" not in st.session_state:
     st.session_state.menu = "발굴"
 
-# 새로고침 / 제목 클릭 처리
+if "journal" not in st.session_state:
+    st.session_state.journal = load_journal()
+
 try:
     qp = st.query_params
     if qp.get("refresh") == "1":
@@ -107,10 +124,8 @@ with col_title:
     st.markdown('<a href="?menu=발굴" class="big-title-link">KRX 종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
-    # 왼쪽에 빈칸을 둬서 오른쪽 맞춤 + 간격 50% 축소
     _, m1, m2, m3, m4 = st.columns([1.2, 1, 1, 1, 1], vertical_alignment="bottom", gap="small")
     with m1:
-        # 버튼 넓이 30% 늘림: 60% -> 78%
         _, c, _ = st.columns([0.11, 0.78, 0.11], vertical_alignment="bottom", gap="small")
         with c:
             if st.button("종목발굴", use_container_width=True):
@@ -142,7 +157,6 @@ if st.session_state.menu == "발굴":
         stocks = result.get("stocks", [])
         counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
 
-        # 기준일 + 새로고침 한 줄 - 새로고침은 날짜 바로 옆 3칸 띄워서, 넓이 50% 높이 60%
         d_col, gap_col, r_col, _ = st.columns([2.2, 0.15, 0.7, 4.0], vertical_alignment="center", gap="small")
         with d_col:
             st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
@@ -157,7 +171,7 @@ if st.session_state.menu == "발굴":
             st.markdown("<div style='text-align:center; margin-top:80px;'><h3>패턴에 맞는 종목이 없어요...</h3><p>오늘은 살 게 없다는 뜻이에요.</p></div>", unsafe_allow_html=True)
         else:
             for i in range(0, len(stocks), 2):
-                cols = st.columns(2)
+                cols = st.columns(2, gap="small")
                 for j in range(2):
                     idx = i + j
                     if idx >= len(stocks):
@@ -166,7 +180,6 @@ if st.session_state.menu == "발굴":
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
                         st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
-                        # 종목명 (종목코드) 옆 3칸 띄우고 네이버 버튼
                         st.markdown(
                             f'<div style="display:flex; align-items:center; flex-wrap:nowrap;">'
                             f'<span style="font-weight:700; white-space:nowrap;">{s["name"]} ({s["code"]}){mark}</span>'
@@ -182,8 +195,6 @@ if st.session_state.menu == "발굴":
 # ============ 2. 매매일지 ============
 elif st.session_state.menu == "매매일지":
     st.subheader("매매일지")
-    if "journal" not in st.session_state:
-        st.session_state.journal = []
     left, right = st.columns([1, 2])
     with left:
         st.write("**기록 추가**")
@@ -202,7 +213,24 @@ elif st.session_state.menu == "매매일지":
                     "date": str(j_date), "name": j_name, "code": j_code, "pattern": j_pat,
                     "qty": j_qty, "amount": j_amt, "memo": j_memo
                 })
+                save_journal(st.session_state.journal)
                 st.rerun()
+        st.divider()
+        st.write("**백업**")
+        if len(st.session_state.journal) > 0:
+            j_json = json.dumps(st.session_state.journal, ensure_ascii=False, indent=2)
+            st.download_button("매매일지 백업 내려받기", data=j_json, file_name="journal_backup.json", mime="application/json", use_container_width=True)
+        up = st.file_uploader("백업 파일 불러오기", type=["json"])
+        if up is not None:
+            try:
+                data = json.load(up)
+                if isinstance(data, list):
+                    st.session_state.journal = data
+                    save_journal(data)
+                    st.success("백업 불러왔어요!")
+                    st.rerun()
+            except:
+                st.error("백업 파일이 이상해요.")
     with right:
         st.write("**내 기록**")
         if len(st.session_state.journal) == 0:
@@ -213,6 +241,7 @@ elif st.session_state.menu == "매매일지":
             st.dataframe(df_show, use_container_width=True)
             if st.button("전체 지우기"):
                 st.session_state.journal = []
+                save_journal([])
                 st.rerun()
 
 # ============ 3. 패턴성과 ============
