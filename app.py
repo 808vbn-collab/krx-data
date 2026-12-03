@@ -128,14 +128,14 @@ except:
     pass
 
 # --- 상단: 제목 + 메뉴 4개 - 아래쪽 맞춤, 오른쪽 맞춤 ---
-# 버튼 넓이 70%, 버튼 사이 간격 50%로 줄임
+# 버튼 넓이 지금보다 30% 늘림, 버튼 사이 간격은 그대로
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
     st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
     st.markdown('<a href="?menu=발굴" class="big-title-link">KRX 종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
-    _, b1, g1, b2, g2, b3, g3, b4 = st.columns([5.2, 1.05, 0.2, 1.05, 0.2, 1.05, 0.2, 1.05], vertical_alignment="bottom", gap="small")
+    _, b1, g1, b2, g2, b3, g3, b4 = st.columns([3.94, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37], vertical_alignment="bottom", gap="small")
     with b1:
         if st.button("종목발굴", use_container_width=True):
             st.session_state.menu = "발굴"
