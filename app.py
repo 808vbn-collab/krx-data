@@ -128,33 +128,26 @@ except:
     pass
 
 # --- 상단: 제목 + 메뉴 4개 - 아래쪽 맞춤, 오른쪽 맞춤 ---
+# 버튼 넓이 70%, 버튼 사이 간격 50%로 줄임
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
     st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
     st.markdown('<a href="?menu=발굴" class="big-title-link">KRX 종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
-    _, m1, m2, m3, m4 = st.columns([1.2, 1, 1, 1, 1], vertical_alignment="bottom", gap="small")
-    with m1:
-        _, c, _ = st.columns([0.11, 0.78, 0.11], vertical_alignment="bottom", gap="small")
-        with c:
-            if st.button("종목발굴", use_container_width=True):
-                st.session_state.menu = "발굴"
-    with m2:
-        _, c, _ = st.columns([0.11, 0.78, 0.11], vertical_alignment="bottom", gap="small")
-        with c:
-            if st.button("매매일지", use_container_width=True):
-                st.session_state.menu = "매매일지"
-    with m3:
-        _, c, _ = st.columns([0.11, 0.78, 0.11], vertical_alignment="bottom", gap="small")
-        with c:
-            if st.button("패턴성과", use_container_width=True):
-                st.session_state.menu = "성과"
-    with m4:
-        _, c, _ = st.columns([0.11, 0.78, 0.11], vertical_alignment="bottom", gap="small")
-        with c:
-            if st.button("패턴기준", use_container_width=True):
-                st.session_state.menu = "설명"
+    _, b1, g1, b2, g2, b3, g3, b4 = st.columns([5.2, 1.05, 0.2, 1.05, 0.2, 1.05, 0.2, 1.05], vertical_alignment="bottom", gap="small")
+    with b1:
+        if st.button("종목발굴", use_container_width=True):
+            st.session_state.menu = "발굴"
+    with b2:
+        if st.button("매매일지", use_container_width=True):
+            st.session_state.menu = "매매일지"
+    with b3:
+        if st.button("패턴성과", use_container_width=True):
+            st.session_state.menu = "성과"
+    with b4:
+        if st.button("패턴기준", use_container_width=True):
+            st.session_state.menu = "설명"
 
 st.divider()
 
