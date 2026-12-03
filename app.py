@@ -43,6 +43,11 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
 /* 발굴 카드 컨테이너 = 기존 stock-card 모양 */
 div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 12px !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 12px 14px !important; }
+/* 발굴 카드 안 매매하기 버튼만 높이 80% (38px -> 30px) */
+div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button {
+    height: 30px !important; min-height: 30px !important; padding: 0 6px !important;
+    font-size: 13px !important; line-height: 1 !important; white-space: nowrap !important;
+}
 .small-record-btn button {
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
     font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
@@ -310,23 +315,29 @@ if st.session_state.menu == "발굴":
                     s = stocks[idx]
                     with cols[j]:
                         with st.container(border=True):
-                            # 1. 카드 상단: 종목명 + NAVER 옆에 매매일지 담기
-                            hc1, hc2, hc3 = st.columns([2.2, 0.7, 1.1], gap="small", vertical_alignment="center")
+                            # 카드 상단: 종목명(코드) + 3칸 띄우고 NAVER | 매매하기 (높이 80%, 넓이 70%)
+                            hc1, hc2 = st.columns([2.8, 1.2], gap="small", vertical_alignment="center")
                             with hc1:
                                 mark = " · KOSPI200" if s.get("is_kospi200") else ""
-                                st.markdown(f"<span style='font-weight:700; white-space:nowrap;'>{s['name']} ({s['code']}){mark}</span>", unsafe_allow_html=True)
+                                st.markdown(
+                                    f"<div style='display:flex; align-items:center; gap:0px; flex-wrap:nowrap;'>"
+                                    f"<span style='font-weight:700; white-space:nowrap;'>{s['name']} ({s['code']}){mark}</span>"
+                                    f"<a href=\"https://finance.naver.com/item/main.naver?code={s['code']}\" target=\"_blank\" class=\"naver-inline\">NAVER</a>"
+                                    f"</div>",
+                                    unsafe_allow_html=True
+                                )
                             with hc2:
-                                st.markdown(f'<a href="https://finance.naver.com/item/main.naver?code={s["code"]}" target="_blank" class="naver-inline">NAVER</a>', unsafe_allow_html=True)
-                            with hc3:
-                                # 2. 누르면 매매일지 입력 팝업 자동 연결 + 종목 정보 자동채움
-                                if st.button("매매일지 담기", key=f"journal_add_{s['code']}", use_container_width=True):
-                                    st.session_state.j_name = f"{s['name']} ({s['code']})"
-                                    st.session_state.j_code = s["code"]
-                                    st.session_state.prev_j_name = st.session_state.j_name
-                                    st.session_state.j_pattern = f"{s['pattern']} · {s.get('pattern_name','')}"
-                                    st.session_state.j_score = int(s.get("score", 0))
-                                    st.session_state.menu = "매매일지"
-                                    journal_dialog()
+                                # 넓이 70%만 차지하게 가운데 정렬
+                                w1, w2, w3 = st.columns([0.15, 0.7, 0.15], gap="small")
+                                with w2:
+                                    if st.button("매매하기", key=f"trade_{s['code']}", use_container_width=True):
+                                        st.session_state.j_name = f"{s['name']} ({s['code']})"
+                                        st.session_state.j_code = s["code"]
+                                        st.session_state.prev_j_name = st.session_state.j_name
+                                        st.session_state.j_pattern = f"{s['pattern']} · {s.get('pattern_name','')}"
+                                        st.session_state.j_score = int(s.get("score", 0))
+                                        st.session_state.menu = "매매일지"
+                                        journal_dialog()
                             st.markdown(f'<div class="card-pattern-row">{s["pattern"]} · {s.get("pattern_name","")} · {s["score"]}점</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-reason">{s.get("reason","")}</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
