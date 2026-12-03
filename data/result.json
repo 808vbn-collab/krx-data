@@ -10,7 +10,7 @@
       "vol_ratio": 0.5,
       "close": 28150,
       "code": "067280",
-      "name": "Multicampus",
+      "name": "멀티캠퍼스",
       "pattern_name": "전고점 돌파 후 N자형 상승",
       "is_kospi200": false,
       "volume_ratio": 0.5
@@ -18,15 +18,15 @@
     {
       "pattern": "P4",
       "score": 76,
-      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 2.97배",
+      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 3.06배",
       "change_rate": 6.93,
-      "vol_ratio": 2.97,
+      "vol_ratio": 3.06,
       "close": 2130,
       "code": "065690",
-      "name": "PAKERS",
+      "name": "파커스",
       "pattern_name": "볼린저 스퀴즈",
       "is_kospi200": false,
-      "volume_ratio": 2.97
+      "volume_ratio": 3.06
     },
     {
       "pattern": "P4",
@@ -36,7 +36,7 @@
       "vol_ratio": 1.76,
       "close": 5780,
       "code": "413640",
-      "name": "MTX",
+      "name": "비아이매트릭스",
       "pattern_name": "볼린저 스퀴즈",
       "is_kospi200": false,
       "volume_ratio": 1.76
@@ -44,28 +44,28 @@
     {
       "pattern": "P4",
       "score": 76,
-      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 11.57배",
+      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 10.83배",
       "change_rate": 12.28,
-      "vol_ratio": 11.57,
+      "vol_ratio": 10.83,
       "close": 4070,
       "code": "459100",
-      "name": "WITS",
+      "name": "위츠",
       "pattern_name": "볼린저 스퀴즈",
       "is_kospi200": false,
-      "volume_ratio": 11.57
+      "volume_ratio": 10.83
     },
     {
       "pattern": "P3",
       "score": 74,
       "reason": "쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파",
       "change_rate": 22.03,
-      "vol_ratio": 26.65,
+      "vol_ratio": 26.61,
       "close": 11910,
       "code": "006345",
-      "name": "DaewonCbl(1P)",
+      "name": "대원전선우",
       "pattern_name": "쌍바닥 형성 후 상승",
       "is_kospi200": false,
-      "volume_ratio": 26.65
+      "volume_ratio": 26.61
     },
     {
       "pattern": "P3",
@@ -75,7 +75,7 @@
       "vol_ratio": 1.33,
       "close": 17590,
       "code": "086670",
-      "name": "BMT",
+      "name": "비엠티",
       "pattern_name": "쌍바닥 형성 후 상승",
       "is_kospi200": false,
       "volume_ratio": 1.33
@@ -88,7 +88,7 @@
       "vol_ratio": 3.89,
       "close": 1590,
       "code": "016090",
-      "name": "Daehyun",
+      "name": "대현",
       "pattern_name": "횡보 후 장대양봉",
       "is_kospi200": false,
       "volume_ratio": 3.89
@@ -96,15 +96,15 @@
     {
       "pattern": "P1",
       "score": 72,
-      "reason": "30일 박스 12.6% 횡보 후 거래량 2.61배 장대양봉 돌파",
+      "reason": "30일 박스 12.6% 횡보 후 거래량 2.63배 장대양봉 돌파",
       "change_rate": 6.73,
-      "vol_ratio": 2.61,
+      "vol_ratio": 2.63,
       "close": 4680,
       "code": "042500",
-      "name": "RingNet",
+      "name": "링네트",
       "pattern_name": "횡보 후 장대양봉",
       "is_kospi200": false,
-      "volume_ratio": 2.61
+      "volume_ratio": 2.63
     },
     {
       "pattern": "P5",
@@ -114,7 +114,7 @@
       "vol_ratio": 0.55,
       "close": 19960,
       "code": "000240",
-      "name": "HANKOOK & COMPANY",
+      "name": "한국앤컴퍼니",
       "pattern_name": "엔벨로프 하단 반등",
       "is_kospi200": true,
       "volume_ratio": 0.55
@@ -124,39 +124,39 @@
       "score": 70,
       "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
       "change_rate": 2.6,
-      "vol_ratio": 1.09,
+      "vol_ratio": 1.1,
       "close": 71100,
       "code": "017670",
-      "name": "SKTelecom",
+      "name": "SK텔레콤",
       "pattern_name": "엔벨로프 하단 반등",
       "is_kospi200": true,
-      "volume_ratio": 1.09
+      "volume_ratio": 1.1
     },
     {
       "pattern": "P5",
       "score": 70,
       "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
       "change_rate": 12.12,
-      "vol_ratio": 1.29,
+      "vol_ratio": 1.3,
       "close": 46250,
       "code": "112610",
-      "name": "CSWIND",
+      "name": "씨에스윈드",
       "pattern_name": "엔벨로프 하단 반등",
       "is_kospi200": true,
-      "volume_ratio": 1.29
+      "volume_ratio": 1.3
     },
     {
       "pattern": "P5",
       "score": 70,
       "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
       "change_rate": 5.13,
-      "vol_ratio": 1.62,
+      "vol_ratio": 1.63,
       "close": 48200,
       "code": "375500",
-      "name": "DL E&C",
+      "name": "DL이앤씨",
       "pattern_name": "엔벨로프 하단 반등",
       "is_kospi200": true,
-      "volume_ratio": 1.62
+      "volume_ratio": 1.63
     }
   ]
 }
