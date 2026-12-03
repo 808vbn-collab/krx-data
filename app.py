@@ -40,16 +40,18 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
     background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important;
 }
 .naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
-/* 1. 기록추가 버튼 높이 80% - 24px -> 19px */
+/* 기록추가 버튼 높이 80% - 24px -> 19px */
 .small-record-btn button {
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
     font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
 }
-/* 6. 업로드 문구 숨기기 - 200MB, Drag 문구 삭제 */
+/* 업로드 문구 숨기기 + 버튼 가운데 */
 div[data-testid="stFileUploader"] small { display: none !important; }
-div[data-testid="stFileUploader"] section { padding: 4px !important; min-height: 0 !important; }
+div[data-testid="stFileUploader"] section { padding: 4px !important; min-height: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important; }
 div[data-testid="stFileUploader"] section > div > div > span { display: none !important; }
 div[data-testid="stFileUploader"] section p { display: none !important; }
+div[data-testid="stFileUploader"] label { text-align: center !important; width: 100% !important; display: block !important; }
+div[data-testid="stFileUploader"] section button { margin: 0 auto !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -91,6 +93,14 @@ def save_journal(journal):
     except Exception as e:
         print(f"journal 저장 실패: {e}")
 
+def parse_name_code(text):
+    text = (text or "").strip()
+    if " (" in text and text.endswith(")"):
+        name = text.split(" (")[0].strip()
+        code = text.split(" (")[1][:-1].strip()
+        return name, code
+    return text, ""
+
 result = load_json("result.json")
 hist = load_json("discovery_history.json") or []
 details = load_json("discovery_details.json") or []
@@ -124,11 +134,16 @@ if "j_pattern" not in st.session_state:
 if "j_score" not in st.session_state:
     st.session_state.j_score = 78
 
+# 종목명 치면 (종목코드) 붙여서 자동입력
 if st.session_state.j_name != st.session_state.prev_j_name:
     st.session_state.prev_j_name = st.session_state.j_name
-    auto = name_map.get(st.session_state.j_name.strip()) if st.session_state.j_name else None
+    base_name, _ = parse_name_code(st.session_state.j_name)
+    auto = name_map.get(base_name) if base_name else None
     if auto:
         st.session_state.j_code = auto["code"]
+        expected = f"{base_name} ({auto['code']})"
+        if st.session_state.j_name != expected:
+            st.session_state.j_name = expected
         pat = auto["pattern"]
         st.session_state.j_pattern = f"{pat} · {PATTERN_INFO.get(pat, ('', 0))[0]}"
         st.session_state.j_score = auto.get("score", PATTERN_INFO.get(pat, ('', 0))[1])
@@ -210,7 +225,7 @@ elif st.session_state.menu == "매매일지":
     left, right = st.columns([1, 2])
 
     with left:
-        # 제목 + 기록추가 (높이 80%)
+        # 제목 + 기록추가
         t_col, btn_col = st.columns([2.2, 1], vertical_alignment="center", gap="small")
         with t_col:
             st.markdown("### 매매일지")
@@ -219,24 +234,25 @@ elif st.session_state.menu == "매매일지":
             do_add = st.button("기록추가", use_container_width=True, key="btn_record_add")
             st.markdown('</div>', unsafe_allow_html=True)
 
-        # 2. 날짜 / 종목명 / 종목코드 - 한줄 3칸
-        dc, nc, cc = st.columns(3, gap="small")
+        # 1. 매매일지 - 날짜 사이 간격 더 띄우기
+        st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+
+        # 3. 날짜 | 종목명(종목코드) - 2칸, 종목코드 칸 없앰
+        dc, nc = st.columns([1, 1.8], gap="small")
         with dc:
             j_date = st.date_input("날짜", datetime.date.today(), key="j_date")
         with nc:
-            st.text_input("종목명", key="j_name", placeholder="예: 멀티캠퍼스")
-        with cc:
-            st.text_input("종목코드", key="j_code", placeholder="자동입력")
-        st.caption("종목명 치면 오늘 발굴종목에서 코드가 자동입력돼요.")
+            st.text_input("종목명(종목코드)", key="j_name", placeholder="예: 멀티캠퍼스 (067280)")
+        # 2. 안내문구 삭제됨
 
-        # 3. 해당패턴 / 패턴점수 - 한줄 2칸
+        # 해당패턴 | 패턴점수 - 한줄 2칸
         pc, sc = st.columns(2, gap="small")
         with pc:
             st.selectbox("해당패턴", PATTERN_OPTIONS, key="j_pattern")
         with sc:
             st.number_input("패턴점수", min_value=0, max_value=100, key="j_score", disabled=True)
 
-        # 4. 매수/매도 제목 삭제 - 바로 입력칸
+        # 매수 / 매도 제목 없음
         bc1, bc2, bc3 = st.columns(3, gap="small")
         with bc1:
             buy_price = st.number_input("매수가", min_value=0, value=0, key="buy_price")
@@ -255,16 +271,17 @@ elif st.session_state.menu == "매매일지":
             sell_amount = sell_price * sell_qty
             st.number_input("매도금액", min_value=0, value=sell_amount, key="sell_amount_show", disabled=True)
 
-        # 메모
         j_memo = st.text_input("메모", key="j_memo", placeholder="직접 입력")
 
         if do_add:
             pat_code = st.session_state.j_pattern.split(" ·")[0] if " · " in st.session_state.j_pattern else st.session_state.j_pattern
-            if st.session_state.j_name and st.session_state.j_code:
+            base_name, code_from_name = parse_name_code(st.session_state.j_name)
+            final_code = code_from_name or st.session_state.j_code
+            if base_name and final_code:
                 new_entry = {
                     "date": str(j_date),
-                    "name": st.session_state.j_name.strip(),
-                    "code": st.session_state.j_code.strip(),
+                    "name": base_name,
+                    "code": final_code,
                     "pattern": pat_code,
                     "pattern_score": int(st.session_state.j_score),
                     "buy_price": int(buy_price), "buy_qty": int(buy_qty), "buy_amount": int(buy_amount),
@@ -279,10 +296,10 @@ elif st.session_state.menu == "매매일지":
                 st.session_state.j_memo = ""
                 st.rerun()
             else:
-                st.warning("종목명과 종목코드를 입력해요.")
+                st.warning("종목명을 입력해요. 예: 멀티캠퍼스")
 
     with right:
-        # 5. 첫줄: 매매일지 업로드 + 백업파일 다운로드
+        # 4-5. 첫줄: 매매일지 업로드 (가운데) + 백업파일 다운로드, 업로드 표시 삭제
         up_col, down_col = st.columns(2, gap="small")
         with up_col:
             up = st.file_uploader("매매일지 업로드", type=["json"], key="journal_upload", label_visibility="visible")
@@ -304,7 +321,6 @@ elif st.session_state.menu == "매매일지":
             else:
                 st.button("백업파일 다운로드", disabled=True, use_container_width=True)
 
-        # 7. 내용이 없어도 표는 항상 보여주기
         groups = {}
         for e in st.session_state.journal:
             key = e.get("code", e.get("name"))
@@ -321,7 +337,6 @@ elif st.session_state.menu == "매매일지":
             if e.get("memo"):
                 g["memo"] = e.get("memo","")
 
-        # 표 헤더 - 항상 표시
         h_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
         headers = ["날짜", "종목", "패턴", "수량", "매수금", "수익률", "수익금", "메모", "삭제"]
         for hc, h in zip(h_cols, headers):
