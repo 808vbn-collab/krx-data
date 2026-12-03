@@ -40,18 +40,34 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
     background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important;
 }
 .naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
-/* 기록추가 버튼 높이 80% - 24px -> 19px */
 .small-record-btn button {
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
     font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
 }
-/* 업로드 문구 숨기기 + 버튼 가운데 */
+/* 매매일지 업로드 = 백업파일 다운로드 버튼과 같은 모양 */
+div[data-testid="stFileUploader"] { width: 100% !important; }
+div[data-testid="stFileUploader"] label { display: none !important; }
 div[data-testid="stFileUploader"] small { display: none !important; }
-div[data-testid="stFileUploader"] section { padding: 4px !important; min-height: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important; }
-div[data-testid="stFileUploader"] section > div > div > span { display: none !important; }
-div[data-testid="stFileUploader"] section p { display: none !important; }
-div[data-testid="stFileUploader"] label { text-align: center !important; width: 100% !important; display: block !important; }
-div[data-testid="stFileUploader"] section button { margin: 0 auto !important; }
+div[data-testid="stFileUploader"] section {
+    background: transparent !important;
+    border: 1px solid rgba(250,250,250,0.2) !important;
+    border-radius: 8px !important;
+    padding: 0 !important; min-height: 38px !important; height: 38px !important;
+    display: flex !important; justify-content: center !important; align-items: center !important;
+}
+div[data-testid="stFileUploader"] section > div { width: 100% !important; display: flex !important; justify-content: center !important; align-items: center !important; }
+div[data-testid="stFileUploader"] section > div > div { width: 100% !important; display: flex !important; justify-content: center !important; }
+div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section span, div[data-testid="stFileUploader"] section svg { display: none !important; }
+div[data-testid="stFileUploader"] section button {
+    width: 100% !important; height: 36px !important; min-height: 36px !important;
+    background: transparent !important; border: none !important; color: white !important;
+    font-size: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important;
+}
+div[data-testid="stFileUploader"] section button::after {
+    content: "매매일지 업로드"; font-size: 14px !important; color: white !important; font-weight: 400;
+}
+div[data-testid="stFileUploader"] section button:hover::after { color: #ffcc00 !important; }
+div[data-testid="stFileUploader"] section button span { display: none !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -134,7 +150,6 @@ if "j_pattern" not in st.session_state:
 if "j_score" not in st.session_state:
     st.session_state.j_score = 78
 
-# 종목명 치면 (종목코드) 붙여서 자동입력
 if st.session_state.j_name != st.session_state.prev_j_name:
     st.session_state.prev_j_name = st.session_state.j_name
     base_name, _ = parse_name_code(st.session_state.j_name)
@@ -147,6 +162,73 @@ if st.session_state.j_name != st.session_state.prev_j_name:
         pat = auto["pattern"]
         st.session_state.j_pattern = f"{pat} · {PATTERN_INFO.get(pat, ('', 0))[0]}"
         st.session_state.j_score = auto.get("score", PATTERN_INFO.get(pat, ('', 0))[1])
+
+# --- 매매일지 입력 팝업 (기존 왼쪽패널) ---
+@st.dialog("매매일지 입력", width="large")
+def journal_dialog():
+    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+    dc, nc = st.columns([1, 1.8], gap="small")
+    with dc:
+        j_date = st.date_input("날짜", datetime.date.today(), key="j_date")
+    with nc:
+        st.text_input("종목명(종목코드)", key="j_name", placeholder="예: 멀티캠퍼스 (067280)")
+
+    pc, sc = st.columns(2, gap="small")
+    with pc:
+        st.selectbox("해당패턴", PATTERN_OPTIONS, key="j_pattern")
+    with sc:
+        st.number_input("패턴점수", min_value=0, max_value=100, key="j_score", disabled=True)
+
+    bc1, bc2, bc3 = st.columns(3, gap="small")
+    with bc1:
+        buy_price = st.number_input("매수가", min_value=0, value=0, key="buy_price")
+    with bc2:
+        buy_qty = st.number_input("매수수량", min_value=0, value=0, key="buy_qty")
+    with bc3:
+        buy_amount = buy_price * buy_qty
+        st.number_input("매수금액", min_value=0, value=buy_amount, key="buy_amount_show", disabled=True)
+
+    sc1, sc2, sc3 = st.columns(3, gap="small")
+    with sc1:
+        sell_price = st.number_input("매도가", min_value=0, value=0, key="sell_price")
+    with sc2:
+        sell_qty = st.number_input("매도수량", min_value=0, value=0, key="sell_qty")
+    with sc3:
+        sell_amount = sell_price * sell_qty
+        st.number_input("매도금액", min_value=0, value=sell_amount, key="sell_amount_show", disabled=True)
+
+    j_memo = st.text_input("메모", key="j_memo", placeholder="직접 입력")
+    st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+
+    c1, c2 = st.columns(2, gap="small")
+    with c1:
+        if st.button("기록추가", use_container_width=True, type="primary"):
+            pat_code = st.session_state.j_pattern.split(" ·")[0] if " · " in st.session_state.j_pattern else st.session_state.j_pattern
+            base_name, code_from_name = parse_name_code(st.session_state.j_name)
+            final_code = code_from_name or st.session_state.j_code
+            if base_name and final_code:
+                new_entry = {
+                    "date": str(j_date),
+                    "name": base_name,
+                    "code": final_code,
+                    "pattern": pat_code,
+                    "pattern_score": int(st.session_state.j_score),
+                    "buy_price": int(buy_price), "buy_qty": int(buy_qty), "buy_amount": int(buy_amount),
+                    "sell_price": int(sell_price), "sell_qty": int(sell_qty), "sell_amount": int(sell_amount),
+                    "memo": j_memo,
+                }
+                st.session_state.journal.append(new_entry)
+                save_journal(st.session_state.journal)
+                st.session_state.j_name = ""; st.session_state.j_code = ""
+                st.session_state.buy_price = 0; st.session_state.buy_qty = 0
+                st.session_state.sell_price = 0; st.session_state.sell_qty = 0
+                st.session_state.j_memo = ""
+                st.rerun()
+            else:
+                st.warning("종목명을 입력해요. 예: 멀티캠퍼스")
+    with c2:
+        if st.button("닫기", use_container_width=True):
+            st.rerun()
 
 try:
     qp = st.query_params
@@ -173,6 +255,7 @@ with col_menu:
     with b2:
         if st.button("매매일지", use_container_width=True):
             st.session_state.menu = "매매일지"
+            journal_dialog()
     with b3:
         if st.button("패턴성과", use_container_width=True):
             st.session_state.menu = "성과"
@@ -220,167 +303,89 @@ if st.session_state.menu == "발굴":
                             unsafe_allow_html=True
                         )
 
-# ============ 2. 매매일지 ============
+# ============ 2. 매매일지 - 하나로 합침, 오른쪽 패널만 전체 너비 ============
 elif st.session_state.menu == "매매일지":
-    left, right = st.columns([1, 2])
+    # 첫줄 같은 줄: 매매일지 업로드 | 백업파일 다운로드
+    up_col, down_col = st.columns(2, gap="small")
+    with up_col:
+        up = st.file_uploader("매매일지 업로드", type=["json"], key="journal_upload", label_visibility="collapsed")
+        if up is not None:
+            try:
+                data = json.load(up)
+                if isinstance(data, list):
+                    st.session_state.journal = data
+                    save_journal(data)
+                    st.success("불러왔어요!")
+                    st.rerun()
+            except:
+                st.error("백업 파일이 이상해요.")
+    with down_col:
+        if len(st.session_state.journal) > 0:
+            j_json = json.dumps(st.session_state.journal, ensure_ascii=False, indent=2)
+            st.download_button("백업파일 다운로드", data=j_json, file_name="journal_backup.json", mime="application/json", use_container_width=True)
+        else:
+            st.button("백업파일 다운로드", disabled=True, use_container_width=True)
 
-    with left:
-        # 제목 + 기록추가
-        t_col, btn_col = st.columns([2.2, 1], vertical_alignment="center", gap="small")
-        with t_col:
-            st.markdown("### 매매일지")
-        with btn_col:
-            st.markdown('<div class="small-record-btn">', unsafe_allow_html=True)
-            do_add = st.button("기록추가", use_container_width=True, key="btn_record_add")
-            st.markdown('</div>', unsafe_allow_html=True)
+    groups = {}
+    for e in st.session_state.journal:
+        key = e.get("code", e.get("name"))
+        if key not in groups:
+            groups[key] = {"date": e.get("date",""), "name": e.get("name",""), "code": e.get("code",""), "pattern": e.get("pattern",""),
+                           "buy_qty": 0, "buy_amount": 0, "sell_qty": 0, "sell_amount": 0, "memo": e.get("memo","")}
+        g = groups[key]
+        if e.get("date","") < g["date"]:
+            g["date"] = e.get("date","")
+        g["buy_qty"] += int(e.get("buy_qty", e.get("qty", 0)) or 0)
+        g["buy_amount"] += int(e.get("buy_amount", e.get("amount", 0)) or 0)
+        g["sell_qty"] += int(e.get("sell_qty", 0) or 0)
+        g["sell_amount"] += int(e.get("sell_amount", 0) or 0)
+        if e.get("memo"):
+            g["memo"] = e.get("memo","")
 
-        # 1. 매매일지 - 날짜 사이 간격 더 띄우기
-        st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+    h_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
+    headers = ["날짜", "종목", "패턴", "수량", "매수금", "수익률", "수익금", "메모", "삭제"]
+    for hc, h in zip(h_cols, headers):
+        with hc:
+            st.markdown(f"**{h}**")
+    st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
 
-        # 3. 날짜 | 종목명(종목코드) - 2칸, 종목코드 칸 없앰
-        dc, nc = st.columns([1, 1.8], gap="small")
-        with dc:
-            j_date = st.date_input("날짜", datetime.date.today(), key="j_date")
-        with nc:
-            st.text_input("종목명(종목코드)", key="j_name", placeholder="예: 멀티캠퍼스 (067280)")
-        # 2. 안내문구 삭제됨
-
-        # 해당패턴 | 패턴점수 - 한줄 2칸
-        pc, sc = st.columns(2, gap="small")
-        with pc:
-            st.selectbox("해당패턴", PATTERN_OPTIONS, key="j_pattern")
-        with sc:
-            st.number_input("패턴점수", min_value=0, max_value=100, key="j_score", disabled=True)
-
-        # 매수 / 매도 제목 없음
-        bc1, bc2, bc3 = st.columns(3, gap="small")
-        with bc1:
-            buy_price = st.number_input("매수가", min_value=0, value=0, key="buy_price")
-        with bc2:
-            buy_qty = st.number_input("매수수량", min_value=0, value=0, key="buy_qty")
-        with bc3:
-            buy_amount = buy_price * buy_qty
-            st.number_input("매수금액", min_value=0, value=buy_amount, key="buy_amount_show", disabled=True)
-
-        sc1, sc2, sc3 = st.columns(3, gap="small")
-        with sc1:
-            sell_price = st.number_input("매도가", min_value=0, value=0, key="sell_price")
-        with sc2:
-            sell_qty = st.number_input("매도수량", min_value=0, value=0, key="sell_qty")
-        with sc3:
-            sell_amount = sell_price * sell_qty
-            st.number_input("매도금액", min_value=0, value=sell_amount, key="sell_amount_show", disabled=True)
-
-        j_memo = st.text_input("메모", key="j_memo", placeholder="직접 입력")
-
-        if do_add:
-            pat_code = st.session_state.j_pattern.split(" ·")[0] if " · " in st.session_state.j_pattern else st.session_state.j_pattern
-            base_name, code_from_name = parse_name_code(st.session_state.j_name)
-            final_code = code_from_name or st.session_state.j_code
-            if base_name and final_code:
-                new_entry = {
-                    "date": str(j_date),
-                    "name": base_name,
-                    "code": final_code,
-                    "pattern": pat_code,
-                    "pattern_score": int(st.session_state.j_score),
-                    "buy_price": int(buy_price), "buy_qty": int(buy_qty), "buy_amount": int(buy_amount),
-                    "sell_price": int(sell_price), "sell_qty": int(sell_qty), "sell_amount": int(sell_amount),
-                    "memo": j_memo,
-                }
-                st.session_state.journal.append(new_entry)
+    for code, g in groups.items():
+        avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
+        remain = g["buy_qty"] - g["sell_qty"]
+        if g["sell_qty"] > 0:
+            cost_sold = avg_buy * g["sell_qty"]
+            profit = g["sell_amount"] - cost_sold
+            rate = (profit / cost_sold * 100) if cost_sold > 0 else 0
+            rate_str = f"{rate:.1f}%"
+            profit_str = f"{int(profit):,}원"
+        else:
+            rate_str = "보유중"
+            profit_str = "0원"
+        r_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
+        with r_cols[0]:
+            st.write(g["date"])
+        with r_cols[1]:
+            st.write(f"{g['name']}")
+        with r_cols[2]:
+            st.write(g["pattern"])
+        with r_cols[3]:
+            st.write(f"{remain}주")
+        with r_cols[4]:
+            st.write(f"{g['buy_amount']:,}원")
+        with r_cols[5]:
+            st.write(rate_str)
+        with r_cols[6]:
+            st.write(profit_str)
+        with r_cols[7]:
+            st.write(g["memo"])
+        with r_cols[8]:
+            if st.button("✕", key=f"del_{code}", use_container_width=True):
+                st.session_state.journal = [e for e in st.session_state.journal if e.get("code") != code]
                 save_journal(st.session_state.journal)
-                st.session_state.j_name = ""; st.session_state.j_code = ""
-                st.session_state.buy_price = 0; st.session_state.buy_qty = 0
-                st.session_state.sell_price = 0; st.session_state.sell_qty = 0
-                st.session_state.j_memo = ""
                 st.rerun()
-            else:
-                st.warning("종목명을 입력해요. 예: 멀티캠퍼스")
-
-    with right:
-        # 4-5. 첫줄: 매매일지 업로드 (가운데) + 백업파일 다운로드, 업로드 표시 삭제
-        up_col, down_col = st.columns(2, gap="small")
-        with up_col:
-            up = st.file_uploader("매매일지 업로드", type=["json"], key="journal_upload", label_visibility="visible")
-            if up is not None:
-                try:
-                    data = json.load(up)
-                    if isinstance(data, list):
-                        st.session_state.journal = data
-                        save_journal(data)
-                        st.success("불러왔어요!")
-                        st.rerun()
-                except:
-                    st.error("백업 파일이 이상해요.")
-        with down_col:
-            st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-            if len(st.session_state.journal) > 0:
-                j_json = json.dumps(st.session_state.journal, ensure_ascii=False, indent=2)
-                st.download_button("백업파일 다운로드", data=j_json, file_name="journal_backup.json", mime="application/json", use_container_width=True)
-            else:
-                st.button("백업파일 다운로드", disabled=True, use_container_width=True)
-
-        groups = {}
-        for e in st.session_state.journal:
-            key = e.get("code", e.get("name"))
-            if key not in groups:
-                groups[key] = {"date": e.get("date",""), "name": e.get("name",""), "code": e.get("code",""), "pattern": e.get("pattern",""),
-                               "buy_qty": 0, "buy_amount": 0, "sell_qty": 0, "sell_amount": 0, "memo": e.get("memo","")}
-            g = groups[key]
-            if e.get("date","") < g["date"]:
-                g["date"] = e.get("date","")
-            g["buy_qty"] += int(e.get("buy_qty", e.get("qty", 0)) or 0)
-            g["buy_amount"] += int(e.get("buy_amount", e.get("amount", 0)) or 0)
-            g["sell_qty"] += int(e.get("sell_qty", 0) or 0)
-            g["sell_amount"] += int(e.get("sell_amount", 0) or 0)
-            if e.get("memo"):
-                g["memo"] = e.get("memo","")
-
-        h_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
-        headers = ["날짜", "종목", "패턴", "수량", "매수금", "수익률", "수익금", "메모", "삭제"]
-        for hc, h in zip(h_cols, headers):
-            with hc:
-                st.markdown(f"**{h}**")
         st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
 
-        for code, g in groups.items():
-            avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
-            remain = g["buy_qty"] - g["sell_qty"]
-            if g["sell_qty"] > 0:
-                cost_sold = avg_buy * g["sell_qty"]
-                profit = g["sell_amount"] - cost_sold
-                rate = (profit / cost_sold * 100) if cost_sold > 0 else 0
-                rate_str = f"{rate:.1f}%"
-                profit_str = f"{int(profit):,}원"
-            else:
-                rate_str = "보유중"
-                profit_str = "0원"
-            r_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
-            with r_cols[0]:
-                st.write(g["date"])
-            with r_cols[1]:
-                st.write(f"{g['name']}")
-            with r_cols[2]:
-                st.write(g["pattern"])
-            with r_cols[3]:
-                st.write(f"{remain}주")
-            with r_cols[4]:
-                st.write(f"{g['buy_amount']:,}원")
-            with r_cols[5]:
-                st.write(rate_str)
-            with r_cols[6]:
-                st.write(profit_str)
-            with r_cols[7]:
-                st.write(g["memo"])
-            with r_cols[8]:
-                if st.button("✕", key=f"del_{code}", use_container_width=True):
-                    st.session_state.journal = [e for e in st.session_state.journal if e.get("code") != code]
-                    save_journal(st.session_state.journal)
-                    st.rerun()
-            st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
-
-        st.caption("분할 매수/매도는 같은 종목으로 자동 합쳐져요. 매도전엔 보유중, 매도후엔 최종 수익률/수익금으로 자동계산돼요.")
+    st.caption("분할 매수/매도는 같은 종목으로 자동 합쳐져요. 매도전엔 보유중, 매도후엔 최종 수익률/수익금으로 자동계산돼요. 입력은 상단 매매일지 버튼을 눌러 팝업에서 해요.")
 
 # ============ 3. 패턴성과 ============
 elif st.session_state.menu == "성과":
