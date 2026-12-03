@@ -68,6 +68,10 @@ div[data-testid="stFileUploader"] section button::after {
 }
 div[data-testid="stFileUploader"] section button:hover::after { color: #ffcc00 !important; }
 div[data-testid="stFileUploader"] section button span { display: none !important; }
+/* 매매일지 입력 팝업 넓이 = 지금의 60% */
+div[data-testid="stDialog"] { width: 60% !important; max-width: 480px !important; }
+div[data-testid="stDialog"] > div { width: 100% !important; max-width: 480px !important; }
+div[data-testid="stDialog"] div[role="dialog"] { width: 480px !important; max-width: 60vw !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -163,8 +167,8 @@ if st.session_state.j_name != st.session_state.prev_j_name:
         st.session_state.j_pattern = f"{pat} · {PATTERN_INFO.get(pat, ('', 0))[0]}"
         st.session_state.j_score = auto.get("score", PATTERN_INFO.get(pat, ('', 0))[1])
 
-# --- 매매일지 입력 팝업 (기존 왼쪽패널) ---
-@st.dialog("매매일지 입력", width="large")
+# --- 매매일지 입력 팝업 (기존 왼쪽패널) - 넓이 60% ---
+@st.dialog("매매일지 입력", width="small")
 def journal_dialog():
     st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
     dc, nc = st.columns([1, 1.8], gap="small")
@@ -223,11 +227,14 @@ def journal_dialog():
                 st.session_state.buy_price = 0; st.session_state.buy_qty = 0
                 st.session_state.sell_price = 0; st.session_state.sell_qty = 0
                 st.session_state.j_memo = ""
+                st.session_state.menu = "매매일지"
                 st.rerun()
             else:
                 st.warning("종목명을 입력해요. 예: 멀티캠퍼스")
     with c2:
+        # 닫기 누르면 오른쪽 패널(표)만 창에 뜨게
         if st.button("닫기", use_container_width=True):
+            st.session_state.menu = "매매일지"
             st.rerun()
 
 try:
@@ -305,7 +312,6 @@ if st.session_state.menu == "발굴":
 
 # ============ 2. 매매일지 - 하나로 합침, 오른쪽 패널만 전체 너비 ============
 elif st.session_state.menu == "매매일지":
-    # 첫줄 같은 줄: 매매일지 업로드 | 백업파일 다운로드
     up_col, down_col = st.columns(2, gap="small")
     with up_col:
         up = st.file_uploader("매매일지 업로드", type=["json"], key="journal_upload", label_visibility="collapsed")
