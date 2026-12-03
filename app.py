@@ -21,13 +21,13 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
     background: transparent !important;
     border: 1px solid #3a3a3a;
     border-radius: 12px;
-    padding: 14px 14px 12px 14px;
-    margin-bottom: 12px;
+    padding: 14px 14px 20px 14px;
+    margin-bottom: 16px;
 }
-.card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:6px !important; padding-bottom:0; }
-.card-pattern-row { margin-top:0 !important; margin-bottom:8px !important; line-height:1.7 !important; font-size:15px !important; font-weight:500; }
-.card-reason { margin-bottom:10px !important; line-height:1.6 !important; color:#aaa; font-size:13px; }
-.card-meta { margin-top:2px !important; line-height:1.6 !important; color:#888; font-size:13px; }
+.card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:10px !important; padding-bottom:0; }
+.card-pattern-row { margin-top:0 !important; margin-bottom:14px !important; line-height:1.7 !important; font-size:15px !important; font-weight:500; }
+.card-reason { margin-top:2px !important; margin-bottom:14px !important; line-height:1.6 !important; color:#aaa; font-size:13px; }
+.card-meta { margin-top:4px !important; margin-bottom:6px !important; padding-bottom:6px !important; line-height:1.7 !important; color:#888; font-size:13px; overflow: visible !important; }
 div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
 div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !important; }
 hr { margin: 2px 0 !important; }
@@ -40,9 +40,10 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
     background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important;
 }
 .naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
-/* 발굴 카드 컨테이너 = 기존 stock-card 모양 */
-div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 12px !important; }
-div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 12px 14px !important; }
+/* 발굴 카드 컨테이너 = 기존 stock-card 모양 - 아래 여백 늘려서 종가 줄 안 가려지게 */
+div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 16px !important; overflow: visible !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 20px 14px !important; overflow: visible !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] > div > div { overflow: visible !important; }
 /* 발굴 카드 안 매매하기 버튼만 높이 80% (38px -> 30px) */
 div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button {
     height: 30px !important; min-height: 30px !important; padding: 0 6px !important;
@@ -235,7 +236,6 @@ def journal_dialog():
         buy_qty = st.number_input("매수수량", min_value=0, value=0, key="buy_qty")
     with bc3:
         buy_amount = int(buy_price) * int(buy_qty)
-        # key를 가격+수량으로 바꿔서 입력할 때마다 새로 그려지게 함 -> 예전 값에 안 묶임
         st.text_input("매수금액", value=f"{buy_amount:,}", key=f"buy_amt_{buy_price}_{buy_qty}", disabled=True)
 
     # 매도: 매도가 x 매도수량 = 매도금액 자동입력
@@ -270,7 +270,6 @@ def journal_dialog():
                 }
                 st.session_state.journal.append(new_entry)
                 save_journal(st.session_state.journal)
-                # 팝업 안에서 직접 지우지 않고, 다음 실행 때 위에서 지우게 플래그만 세움
                 st.session_state.clear_after_add = True
                 st.session_state.menu = "매매일지"
                 st.rerun()
@@ -423,21 +422,17 @@ elif st.session_state.menu == "매매일지":
     for code, g in groups.items():
         avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
         remain = g["buy_qty"] - g["sell_qty"]
-        # 실현 손익 (이미 판 부분)
         realized = 0
         if g["sell_qty"] > 0:
             cost_sold = avg_buy * g["sell_qty"]
             realized = g["sell_amount"] - cost_sold
-        # 보유중이면 오늘 종가로 평가손익 자동계산
         if remain > 0:
             cur_price = 0
-            # 1) 오늘 발굴 결과에 있으면 그 종가
             if result and result.get("stocks"):
                 for s in result["stocks"]:
                     if s["code"] == code:
                         cur_price = s.get("close", 0)
                         break
-            # 2) 없으면 네이버 실시간 시세
             if not cur_price:
                 cur_price = fetch_today_price(code)
             if cur_price > 0 and avg_buy > 0:
@@ -447,12 +442,10 @@ elif st.session_state.menu == "매매일지":
                 rate_str = f"{rate:.1f}%"
                 profit_str = f"{int(total_profit):,}원"
             else:
-                # 시세 못 가져오면 실현분만
                 rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
                 rate_str = f"{rate:.1f}%"
                 profit_str = f"{int(realized):,}원"
         else:
-            # 전부 매도 완료 = 실현 손익만
             rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
             rate_str = f"{rate:.1f}%"
             profit_str = f"{int(realized):,}원"
