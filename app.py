@@ -40,34 +40,46 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
     background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important;
 }
 .naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
+/* 발굴 카드 컨테이너 = 기존 stock-card 모양 */
+div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 12px !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 12px 14px !important; }
 .small-record-btn button {
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
     font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
 }
-/* 매매일지 업로드 = 백업파일 다운로드 버튼과 같은 모양 */
+/* 매매일지 업로드 = 백업파일 다운로드 버튼과 같은 모양 + 글자 잘 보이게 */
 div[data-testid="stFileUploader"] { width: 100% !important; }
 div[data-testid="stFileUploader"] label { display: none !important; }
 div[data-testid="stFileUploader"] small { display: none !important; }
 div[data-testid="stFileUploader"] section {
-    background: transparent !important;
-    border: 1px solid rgba(250,250,250,0.2) !important;
+    background: #262730 !important;
+    border: 1px solid #555 !important;
     border-radius: 8px !important;
     padding: 0 !important; min-height: 38px !important; height: 38px !important;
     display: flex !important; justify-content: center !important; align-items: center !important;
+    position: relative !important;
 }
 div[data-testid="stFileUploader"] section > div { width: 100% !important; display: flex !important; justify-content: center !important; align-items: center !important; }
 div[data-testid="stFileUploader"] section > div > div { width: 100% !important; display: flex !important; justify-content: center !important; }
-div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section span, div[data-testid="stFileUploader"] section svg { display: none !important; }
+div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section svg { display: none !important; }
 div[data-testid="stFileUploader"] section button {
     width: 100% !important; height: 36px !important; min-height: 36px !important;
-    background: transparent !important; border: none !important; color: white !important;
-    font-size: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important;
+    background: #262730 !important; border: none !important;
+    color: transparent !important; font-size: 0 !important;
+    display: flex !important; justify-content: center !important; align-items: center !important;
+    position: relative !important;
 }
-div[data-testid="stFileUploader"] section button::after {
-    content: "매매일지 업로드"; font-size: 14px !important; color: white !important; font-weight: 400;
-}
-div[data-testid="stFileUploader"] section button:hover::after { color: #ffcc00 !important; }
 div[data-testid="stFileUploader"] section button span { display: none !important; }
+div[data-testid="stFileUploader"] section button::after {
+    content: "매매일지 업로드";
+    color: #FFCC00 !important;
+    font-size: 14px !important; font-weight: 600 !important;
+    position: absolute !important; left: 50% !important; top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    white-space: nowrap !important;
+    pointer-events: none !important;
+}
+div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !important; }
 /* 매매일지 입력 팝업 넓이 = 지금의 60% */
 div[data-testid="stDialog"] { width: 60% !important; max-width: 480px !important; }
 div[data-testid="stDialog"] > div { width: 100% !important; max-width: 480px !important; }
@@ -232,7 +244,6 @@ def journal_dialog():
             else:
                 st.warning("종목명을 입력해요. 예: 멀티캠퍼스")
     with c2:
-        # 닫기 누르면 오른쪽 패널(표)만 창에 뜨게
         if st.button("닫기", use_container_width=True):
             st.session_state.menu = "매매일지"
             st.rerun()
@@ -298,17 +309,27 @@ if st.session_state.menu == "발굴":
                         continue
                     s = stocks[idx]
                     with cols[j]:
-                        mark = " · KOSPI200" if s.get("is_kospi200") else ""
-                        st.markdown(
-                            f'<div class="stock-card">'
-                            f'<div class="card-name-row"><span style="font-weight:700; white-space:nowrap;">{s["name"]} ({s["code"]}){mark}</span>'
-                            f'<a href="https://finance.naver.com/item/main.naver?code={s["code"]}" target="_blank" class="naver-inline">NAVER</a></div>'
-                            f'<div class="card-pattern-row">{s["pattern"]} · {s.get("pattern_name","")} · {s["score"]}점</div>'
-                            f'<div class="card-reason">{s.get("reason","")}</div>'
-                            f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>'
-                            f'</div>',
-                            unsafe_allow_html=True
-                        )
+                        with st.container(border=True):
+                            # 1. 카드 상단: 종목명 + NAVER 옆에 매매일지 담기
+                            hc1, hc2, hc3 = st.columns([2.2, 0.7, 1.1], gap="small", vertical_alignment="center")
+                            with hc1:
+                                mark = " · KOSPI200" if s.get("is_kospi200") else ""
+                                st.markdown(f"<span style='font-weight:700; white-space:nowrap;'>{s['name']} ({s['code']}){mark}</span>", unsafe_allow_html=True)
+                            with hc2:
+                                st.markdown(f'<a href="https://finance.naver.com/item/main.naver?code={s["code"]}" target="_blank" class="naver-inline">NAVER</a>', unsafe_allow_html=True)
+                            with hc3:
+                                # 2. 누르면 매매일지 입력 팝업 자동 연결 + 종목 정보 자동채움
+                                if st.button("매매일지 담기", key=f"journal_add_{s['code']}", use_container_width=True):
+                                    st.session_state.j_name = f"{s['name']} ({s['code']})"
+                                    st.session_state.j_code = s["code"]
+                                    st.session_state.prev_j_name = st.session_state.j_name
+                                    st.session_state.j_pattern = f"{s['pattern']} · {s.get('pattern_name','')}"
+                                    st.session_state.j_score = int(s.get("score", 0))
+                                    st.session_state.menu = "매매일지"
+                                    journal_dialog()
+                            st.markdown(f'<div class="card-pattern-row">{s["pattern"]} · {s.get("pattern_name","")} · {s["score"]}점</div>', unsafe_allow_html=True)
+                            st.markdown(f'<div class="card-reason">{s.get("reason","")}</div>', unsafe_allow_html=True)
+                            st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
 
 # ============ 2. 매매일지 - 하나로 합침, 오른쪽 패널만 전체 너비 ============
 elif st.session_state.menu == "매매일지":
@@ -326,11 +347,15 @@ elif st.session_state.menu == "매매일지":
             except:
                 st.error("백업 파일이 이상해요.")
     with down_col:
-        if len(st.session_state.journal) > 0:
-            j_json = json.dumps(st.session_state.journal, ensure_ascii=False, indent=2)
-            st.download_button("백업파일 다운로드", data=j_json, file_name="journal_backup.json", mime="application/json", use_container_width=True)
-        else:
-            st.button("백업파일 다운로드", disabled=True, use_container_width=True)
+        j_json = json.dumps(st.session_state.journal, ensure_ascii=False, indent=2)
+        st.download_button(
+            "백업파일 다운로드",
+            data=j_json.encode("utf-8"),
+            file_name="journal_backup.json",
+            mime="application/json",
+            use_container_width=True,
+            key="btn_backup_download"
+        )
 
     groups = {}
     for e in st.session_state.journal:
@@ -391,7 +416,7 @@ elif st.session_state.menu == "매매일지":
                 st.rerun()
         st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
 
-    st.caption("분할 매수/매도는 같은 종목으로 자동 합쳐져요. 매도전엔 보유중, 매도후엔 최종 수익률/수익금으로 자동계산돼요. 입력은 상단 매매일지 버튼을 눌러 팝업에서 해요.")
+    st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 분할 매수/매도는 같은 종목으로 자동 합쳐져요. 매도전엔 보유중, 매도후엔 최종 수익률/수익금으로 자동계산돼요. 입력은 상단 매매일지 버튼을 눌러 팝업에서 해요.")
 
 # ============ 3. 패턴성과 ============
 elif st.session_state.menu == "성과":
