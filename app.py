@@ -170,15 +170,27 @@ if "j_pattern" not in st.session_state:
     st.session_state.j_pattern = PATTERN_OPTIONS[1]
 if "j_score" not in st.session_state:
     st.session_state.j_score = 78
+if "clear_after_add" not in st.session_state:
+    st.session_state.clear_after_add = False
 
-if st.session_state.j_name != st.session_state.prev_j_name:
-    st.session_state.prev_j_name = st.session_state.j_name
-    base_name, _ = parse_name_code(st.session_state.j_name)
+# 기록추가 후 초기화는 위젯이 만들어지기 전에 여기서만 함 (팝업 안에서 지우면 에러남)
+if st.session_state.get("clear_after_add"):
+    for k in ["j_name","j_code","buy_price","buy_qty","sell_price","sell_qty","j_memo","j_date"]:
+        if k in st.session_state:
+            del st.session_state[k]
+    st.session_state.prev_j_name = ""
+    st.session_state.j_pattern = PATTERN_OPTIONS[1]
+    st.session_state.j_score = 78
+    st.session_state.clear_after_add = False
+
+if st.session_state.get("j_name", "") != st.session_state.prev_j_name:
+    st.session_state.prev_j_name = st.session_state.get("j_name", "")
+    base_name, _ = parse_name_code(st.session_state.get("j_name", ""))
     auto = name_map.get(base_name) if base_name else None
     if auto:
         st.session_state.j_code = auto["code"]
         expected = f"{base_name} ({auto['code']})"
-        if st.session_state.j_name != expected:
+        if st.session_state.get("j_name", "") != expected:
             st.session_state.j_name = expected
         pat = auto["pattern"]
         st.session_state.j_pattern = f"{pat} · {PATTERN_INFO.get(pat, ('', 0))[0]}"
@@ -240,10 +252,8 @@ def journal_dialog():
                 }
                 st.session_state.journal.append(new_entry)
                 save_journal(st.session_state.journal)
-                st.session_state.j_name = ""; st.session_state.j_code = ""
-                st.session_state.buy_price = 0; st.session_state.buy_qty = 0
-                st.session_state.sell_price = 0; st.session_state.sell_qty = 0
-                st.session_state.j_memo = ""
+                # 팝업 안에서 직접 지우지 않고, 다음 실행 때 위에서 지우게 플래그만 세움
+                st.session_state.clear_after_add = True
                 st.session_state.menu = "매매일지"
                 st.rerun()
             else:
@@ -336,6 +346,7 @@ if st.session_state.menu == "발굴":
                                         st.session_state.prev_j_name = st.session_state.j_name
                                         st.session_state.j_pattern = f"{s['pattern']} · {s.get('pattern_name','')}"
                                         st.session_state.j_score = int(s.get("score", 0))
+                                        st.session_state.clear_after_add = False
                                         st.session_state.menu = "매매일지"
                                         journal_dialog()
                             st.markdown(f'<div class="card-pattern-row">{s["pattern"]} · {s.get("pattern_name","")} · {s["score"]}점</div>', unsafe_allow_html=True)
