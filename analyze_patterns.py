@@ -1,4 +1,4 @@
-import os, json, datetime, requests
+import os, json, datetime, requests, re
 import pandas as pd
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -86,7 +86,6 @@ def get_tickers_yahoo():
     headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json"}
     tickers = []
     seen = set()
-    # KOSPI는 KSC, KOE 둘 다 시도, KOSDAQ은 KOS, KQ 둘 다 시도 - 야후 코드가 여러 개라서
     for exch in ["KSC", "KOE", "KOS", "KQ"]:
         offset = 0
         exch_count = 0
@@ -150,7 +149,7 @@ def get_tickers_krx():
             "csvxls_isNo": "false",
         }
         r = requests.post(url, data=data, headers=headers, timeout=20)
-        print(f"KRX 공식 시도 상태 {r.status_code} 내용 {r.text[:150]}")
+        print(f"KRX 공식 시도 상태 {r.status_code}")
         if r.status_code != 200:
             return []
         j = r.json()
@@ -206,14 +205,76 @@ def get_tickers():
     if len(t4) > 2000:
         print(f"종목목록 가져옴 FDR: {len(t4)}개")
         return t4
-    # 제일 많은 걸로라도 반환 - 882개라도 0보다 낫다
     best = max([t, t2, t3, t4], key=len)
     print(f"제일 많은 걸로 사용: {len(best)}개")
     return best
 
 def get_kospi200_set():
     s = set()
-    # 방법 1: KRX 공식 KOSPI200 구성종목 - idxCd 1028이 KOSPI200이야
+    # 방법 1: 야후 스크리너로 KOSPI200 지수에 속한 종목만 달라고 해
+    try:
+        sess = requests.Session()
+        sess.headers.update({"User-Agent": "Mozilla/5.0"})
+        sess.get("https://fc.yahoo.com", timeout=10)
+        crumb_resp = sess.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10)
+        crumb = crumb_resp.text.strip() if crumb_resp.status_code == 200 else ""
+        headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json"}
+        # 야후 지수 필터: index가 ^KS200인 종목
+        for idx_code in ["^KS200", "KS200"]:
+            offset = 0
+            while offset < 500:
+                payload = {"size": 250, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["index", idx_code]}}
+                url = "https://query1.finance.yahoo.com/v1/finance/screener"
+                if crumb:
+                    url += f"?crumb={crumb}"
+                r = sess.post(url, json=payload, headers=headers, timeout=15)
+                print(f"KOSPI200 야후 {idx_code} 상태 {r.status_code}")
+                if r.status_code != 200:
+                    break
+                j = r.json()
+                res = j.get("finance", {}).get("result", [])
+                if not res:
+                    break
+                quotes = res[0].get("quotes", [])
+                total = res[0].get("total", 0)
+                print(f"KOSPI200 야후 {idx_code} 전체 {total}개, 이번 {len(quotes)}개")
+                if not quotes:
+                    break
+                for q in quotes:
+                    sym = q.get("symbol", "")
+                    code = sym.split(".")[0] if "." in sym else sym
+                    if len(code) == 6 and code.isdigit():
+                        s.add(code)
+                offset += len(quotes)
+                if offset >= total:
+                    break
+            if len(s) > 100:
+                print(f"KOSPI200 야후 성공: {len(s)}개")
+                return s
+    except Exception as e:
+        print(f"KOSPI200 야후 실패: {e}")
+    # 방법 2: 네이버 KOSPI200 페이지 긁어오기 - itemCode 6자리만 뽑아
+    try:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        for url in [
+            "https://finance.naver.com/sise/sise_index.naver?code=KPI200",
+            "https://finance.naver.com/sise/entry.naver?code=KPI200",
+        ]:
+            r = requests.get(url, headers=headers, timeout=10)
+            print(f"KOSPI200 네이버 페이지 {url} 상태 {r.status_code}")
+            if r.status_code == 200:
+                codes = re.findall(r'code=(\d{6})', r.text)
+                # 중복 제거, 6자리 종목코드만
+                uniq = set(codes)
+                # KPI200 자체 코드 1028 같은 건 빼고, 200개 근처면 성공
+                uniq.discard("KPI200")
+                if len(uniq) > 100:
+                    s.update(uniq)
+                    print(f"KOSPI200 네이버 페이지 성공: {len(s)}개")
+                    return s
+    except Exception as e:
+        print(f"KOSPI200 네이버 페이지 실패: {e}")
+    # 방법 3: KRX 공식
     try:
         today = datetime.datetime.now(KST).date()
         trd = today
@@ -224,7 +285,6 @@ def get_kospi200_set():
         headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://data.krx.co.kr/"}
         for bld, extra in [
             ("DBMS/MDC/STAT/standard/MDCSTAT00601", {"idxCd": "1028"}),
-            ("DBMS/MDC/STAT/standard/MDCSTAT00601", {"idxCd": "1028", "idxIndMidclssCd": ""}),
         ]:
             data = {"bld": bld, "locale": "ko_KR", "trdDd": trd_str, "share": "1", "money": "1", "csvxls_isNo": "false"}
             data.update(extra)
@@ -245,22 +305,27 @@ def get_kospi200_set():
                     pass
     except Exception as e:
         print(f"KOSPI200 KRX 실패: {e}")
-    # 방법 2: 모바일 네이버
+    # 방법 4: 모바일 네이버
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         for page in [1, 2]:
             url = f"https://m.stock.naver.com/api/index/KPI200/constituents?format=json&page={page}&pageSize=200"
             r = requests.get(url, headers=headers, timeout=10)
+            print(f"KOSPI200 모바일 page {page} 상태 {r.status_code} 내용 {r.text[:100]}")
             if r.status_code != 200:
                 break
             j = r.json()
-            stocks = j.get("stocks", []) or j.get("result", {}).get("stocks", [])
-            if not stocks and isinstance(j, dict):
-                stocks = j.get("items", [])
+            # 구조가 여러 가지라서 다 뒤져봐
+            stocks = []
+            if isinstance(j, dict):
+                stocks = j.get("stocks", []) or j.get("result", {}).get("stocks", []) or j.get("items", []) or j.get("result", {}).get("items", [])
+                if not stocks and "result" in j and isinstance(j["result"], list):
+                    stocks = j["result"]
             for it in stocks:
-                code = it.get("itemCode") or it.get("code") or it.get("cd")
-                if code:
-                    s.add(str(code).zfill(6))
+                if isinstance(it, dict):
+                    code = it.get("itemCode") or it.get("code") or it.get("cd") or it.get("stockCode")
+                    if code:
+                        s.add(str(code).zfill(6))
             if len(stocks) < 200:
                 break
         print(f"KOSPI200 모바일: {len(s)}개")
@@ -327,7 +392,6 @@ def check_patterns(df, code, name, is_kospi200):
     avg_vol20 = df["volume"].iloc[-21:-1].mean() if len(df) >= 22 else 0
     vol_ratio = round(vol / avg_vol20, 2) if avg_vol20 and avg_vol20 > 0 else 0
 
-    # P1: 오늘 돌파여야 해. 어제 종가는 박스 안에 있고, 오늘 종가가 박스 위로
     try:
         box = df.iloc[-31:-1]
         box_high = box["high"].max()
@@ -338,7 +402,6 @@ def check_patterns(df, code, name, is_kospi200):
             return {"pattern": "P1", "score": SCORE_MAP["P1"], "reason": f"30일 박스 {box_range:.1f}% 횡보 후 거래량 {vol_ratio}배 장대양봉 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-    # P2: 재상승이 오늘이어야 해
     try:
         high60 = df["high"].iloc[-61:-21].max() if len(df) >= 61 else None
         if high60:
@@ -350,38 +413,35 @@ def check_patterns(df, code, name, is_kospi200):
                     return {"pattern": "P2", "score": SCORE_MAP["P2"], "reason": f"전고점 {int(high60)}원 돌파 후 눌림 지지, 오늘 재상승", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-    # P3: 쌍바닥 - 두 바닥 사이 10일 이상, 돌파가 오늘이어야 해, 거래량도 필요
     try:
         window = df.iloc[-61:]
-        # 저점 2개 찾기 - 전체에서 가장 낮은 곳과 그 이후 낮은 곳
-        low1_pos = int(window["low"].idxmin())
-        # low1_pos는 전체 df에서의 위치가 아니라 window에서의 위치라서 다시 계산
-        # window는 df의 마지막 61개, 인덱스는 원래 df 인덱스 그대로
         window_vals = window["low"].values
         low1_rel = int(np.argmin(window_vals))
         if low1_rel < len(window_vals) - 10:
             after_vals = window_vals[low1_rel+1:]
             low2_rel = int(np.argmin(after_vals)) + low1_rel + 1
-            # 두 바닥 사이 10일 이상
             if low2_rel - low1_rel >= 10:
                 low1 = float(window_vals[low1_rel])
                 low2 = float(window_vals[low2_rel])
                 mid_high = float(window["high"].values[low1_rel:low2_rel+1].max())
-                # 돌파가 오늘: 어제 종가는 중간고점 아래, 오늘 종가는 위
                 if low2 > low1 * 1.01 and prev_close <= mid_high and close > mid_high and change_rate >= 2 and vol_ratio >= 1.2:
                     return {"pattern": "P3", "score": SCORE_MAP["P3"], "reason": f"쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-    # P4: 오늘 상단 돌파여야 해
+    # P4 고쳤어: 어제는 밴드 안에 있어야 하고, 오늘 처음 뚫어야 하고, 거래량 1.5배 + 상승률 2% 이상이어야 해
     try:
         closes = df["close"]
         ma20 = closes.rolling(20).mean()
         std20 = closes.rolling(20).std()
         upper = ma20 + std20 * 2
-        band_width = (upper - (ma20 - std20 * 2)) / ma20 * 100
-        recent_narrow = (band_width.iloc[-6:-1] < 10).any()
-        if recent_narrow and prev_close <= float(upper.iloc[-1]) and close > float(upper.iloc[-1]) and close > open_p and close >= high - (high - low) * 0.3:
-            return {"pattern": "P4", "score": SCORE_MAP["P4"], "reason": f"볼린저 밴드 축소 후 오늘 상단 돌파, 고가 근처 마감", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
+        lower = ma20 - std20 * 2
+        band_width = (upper - lower) / ma20 * 100
+        # 최근 3일 안에 밴드가 좁았던 적이 있고 (8% 이하로 더 빡세게)
+        recent_narrow = (band_width.iloc[-4:-1] < 8).any()
+        # 어제까지 3일 중 2일 이상은 밴드 안에 있었어야 해 (이미 위에 있던 거 제외)
+        inside_count = (closes.iloc[-4:-1] <= upper.iloc[-4:-1]).sum()
+        if recent_narrow and inside_count >= 2 and prev_close <= float(upper.iloc[-1]) and close > float(upper.iloc[-1]) and close > open_p and close >= high - (high - low) * 0.3 and vol_ratio >= 1.5 and change_rate >= 2:
+            return {"pattern": "P4", "score": SCORE_MAP["P4"], "reason": f"볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 {vol_ratio}배", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
     if is_kospi200:
