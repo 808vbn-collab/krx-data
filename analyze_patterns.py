@@ -1,4 +1,4 @@
-import os, json, datetime, requests, traceback
+import os, json, datetime, requests
 import pandas as pd
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -14,7 +14,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
-# 점수 - 패턴별 고정
 SCORE_MAP = {"P1": 72, "P2": 78, "P3": 74, "P4": 76, "P5": 70}
 PATTERN_NAME = {
     "P1": "횡보 후 장대양봉",
@@ -24,63 +23,152 @@ PATTERN_NAME = {
     "P5": "엔벨로프 하단 반등",
 }
 
-def get_kst_today():
-    return datetime.datetime.now(KST).date()
+def get_tickers_naver():
+    # 길 1: 네이버 API 직접 - FDR이 쓰는 긁어오기보다 덜 막혀
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+        "Referer": "https://finance.naver.com/sise/sise_market_sum.naver",
+        "Accept": "application/json, text/plain, */*",
+    }
+    tickers = []
+    for sosok in [0, 1]:
+        market = "KOSPI" if sosok == 0 else "KOSDAQ"
+        page = 1
+        while page <= 10:
+            url = f"https://api.finance.naver.com/sise/siseMarketSum.naver?json=true&page={page}&pageSize=500&sosok={sosok}"
+            try:
+                r = requests.get(url, headers=headers, timeout=10)
+                if r.status_code != 200:
+                    print(f"네이버 API {market} page {page} 상태 {r.status_code}")
+                    break
+                j = r.json()
+                items = j.get("result", {}).get("itemList", [])
+                if not items:
+                    break
+                for it in items:
+                    code = it.get("cd")
+                    name = it.get("nm")
+                    if code and name:
+                        tickers.append({"code": code, "name": name, "market": market})
+                total = j.get("result", {}).get("totalCount", 0)
+                cnt = len([t for t in tickers if t["market"] == market])
+                if total and cnt >= total:
+                    break
+                page += 1
+            except Exception as e:
+                print(f"네이버 API 에러 {market}: {e}")
+                break
+    print(f"네이버 API 결과: {len(tickers)}개")
+    return tickers
+
+def get_tickers_yahoo():
+    # 길 2: 야후 스크리너 - 깃허브에서 잘 뚫려
+    headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json"}
+    tickers = []
+    for exch in ["KSC", "KOS"]:
+        offset = 0
+        while True:
+            payload = {"size": 1000, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["exchange", exch]}}
+            try:
+                r = requests.post("https://query1.finance.yahoo.com/v1/finance/screener", json=payload, headers=headers, timeout=15)
+                if r.status_code != 200:
+                    print(f"야후 스크리너 {exch} 상태 {r.status_code}")
+                    break
+                j = r.json()
+                res = j.get("finance", {}).get("result", [])
+                if not res:
+                    break
+                quotes = res[0].get("quotes", [])
+                total = res[0].get("total", 0)
+                if not quotes:
+                    break
+                for q in quotes:
+                    sym = q.get("symbol", "")
+                    code = sym.split(".")[0] if "." in sym else sym
+                    name = q.get("shortName") or q.get("longName") or code
+                    if len(code) == 6 and code.isdigit():
+                        tickers.append({"code": code, "name": str(name), "market": exch})
+                offset += len(quotes)
+                if offset >= total:
+                    break
+            except Exception as e:
+                print(f"야후 스크리너 에러 {exch}: {e}")
+                break
+    print(f"야후 스크리너 결과: {len(tickers)}개")
+    return tickers
+
+def get_tickers_fdr():
+    if not HAS_FDR:
+        return []
+    try:
+        df = fdr.StockListing('KRX')
+        tickers = []
+        for _, row in df.iterrows():
+            code = str(row['Code']).zfill(6)
+            name = str(row['Name'])
+            if '스팩' in name:
+                continue
+            tickers.append({"code": code, "name": name, "market": str(row.get('Market', ''))})
+        print(f"FDR 결과: {len(tickers)}개")
+        return tickers
+    except Exception as e:
+        print(f"FDR 실패: {e}")
+        return []
 
 def get_tickers():
-    # 방법 1: FinanceDataReader - 깃허브에서도 잘 됨
-    if HAS_FDR:
-        try:
-            df = fdr.StockListing('KRX')
-            # Code, Name, Market 컬럼 있음
-            tickers = []
-            for _, row in df.iterrows():
-                code = str(row['Code']).zfill(6)
-                name = str(row['Name'])
-                market = str(row.get('Market', ''))
-                # 스팩, 우선주, 채권 제외 - 이름에 스팩/우선주 있으면 빼기
-                if '스팩' in name:
-                    continue
-                tickers.append({"code": code, "name": name, "market": market})
-            if len(tickers) > 2000:
-                print(f"종목목록 가져옴 FDR: {len(tickers)}개")
-                return tickers
-            else:
-                print(f"FDR로 가져온 게 적음: {len(tickers)}개, 다음 방법 시도")
-        except Exception as e:
-            print(f"FDR 실패: {e}")
-    # 방법 2: pykrx - 혹시 될 수도 있음
-    try:
-        from pykrx import stock
-        codes = stock.get_market_ticker_list(market="ALL")
-        tickers = []
-        for code in codes:
-            try:
-                name = stock.get_market_ticker_name(code)
-            except:
-                name = code
-            tickers.append({"code": code, "name": name, "market": ""})
-        if len(tickers) > 2000:
-            print(f"종목목록 가져옴 pykrx: {len(tickers)}개")
-            return tickers
-    except Exception as e:
-        print(f"pykrx 실패: {e}")
-    return []
+    t = get_tickers_naver()
+    if len(t) > 2000:
+        print(f"종목목록 가져옴 네이버: {len(t)}개")
+        return t
+    print("네이버로 부족해서 야후로 시도")
+    t2 = get_tickers_yahoo()
+    if len(t2) > 2000:
+        print(f"종목목록 가져옴 야후: {len(t2)}개")
+        return t2
+    print("야후도 부족해서 FDR로 시도")
+    t3 = get_tickers_fdr()
+    if len(t3) > 2000:
+        print(f"종목목록 가져옴 FDR: {len(t3)}개")
+        return t3
+    # 제일 많은 걸로라도 반환
+    best = max([t, t2, t3], key=len)
+    return best
 
 def get_kospi200_set():
     s = set()
-    if HAS_FDR:
+    # 모바일 네이버 KOSPI200 구성종목
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        for page in [1, 2]:
+            url = f"https://m.stock.naver.com/api/index/KPI200/constituents?format=json&page={page}&pageSize=200"
+            r = requests.get(url, headers=headers, timeout=10)
+            if r.status_code != 200:
+                break
+            j = r.json()
+            stocks = j.get("stocks", []) or j.get("result", {}).get("stocks", [])
+            if not stocks and isinstance(j, dict):
+                # 다른 형태일 수 있음
+                stocks = j.get("items", [])
+            for it in stocks:
+                code = it.get("itemCode") or it.get("code") or it.get("cd")
+                if code:
+                    s.add(str(code).zfill(6))
+            if len(stocks) < 200:
+                break
+        print(f"KOSPI200: {len(s)}개")
+    except Exception as e:
+        print(f"KOSPI200 가져오기 실패: {e}")
+    if len(s) == 0 and HAS_FDR:
         try:
             df = fdr.StockListing('KOSPI200')
             for _, row in df.iterrows():
                 s.add(str(row['Code']).zfill(6))
-            print(f"KOSPI200: {len(s)}개")
-        except Exception as e:
-            print(f"KOSPI200 가져오기 실패: {e}")
+            print(f"KOSPI200 FDR: {len(s)}개")
+        except:
+            pass
     return s
 
 def get_price_df(code):
-    # 야후 차트 API로 90일치 가져오기
     for suffix in [".KS", ".KQ"]:
         try:
             end_ts = int(datetime.datetime.now(KST).timestamp()) + 86400
@@ -116,7 +204,6 @@ def rsi(series, period=14):
     return 100 - (100 / (1 + rs))
 
 def check_patterns(df, code, name, is_kospi200):
-    # df는 날짜순 정렬, 마지막 행이 오늘
     if len(df) < 35:
         return None
     last = df.iloc[-1]
@@ -127,13 +214,9 @@ def check_patterns(df, code, name, is_kospi200):
     low = float(last["low"])
     vol = float(last["volume"]) if not pd.isna(last["volume"]) else 0
     change_rate = (close - float(prev["close"])) / float(prev["close"]) * 100 if float(prev["close"]) != 0 else 0
-
-    # 20일 평균 거래량
     avg_vol20 = df["volume"].iloc[-21:-1].mean() if len(df) >= 22 else 0
     vol_ratio = round(vol / avg_vol20, 2) if avg_vol20 and avg_vol20 > 0 else 0
 
-    # === P1: 횡보 후 장대양봉 ===
-    # 30일 박스: 29일전~1일전 고저폭 15% 이내, 오늘 종가가 박스상단 돌파, 거래량 2배, 장대양봉
     try:
         box = df.iloc[-31:-1]
         box_high = box["high"].max()
@@ -144,13 +227,9 @@ def check_patterns(df, code, name, is_kospi200):
             return {"pattern": "P1", "score": SCORE_MAP["P1"], "reason": f"30일 박스 {box_range:.1f}% 횡보 후 거래량 {vol_ratio}배 장대양봉 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-
-    # === P2: 전고점 돌파 후 N자 ===
     try:
-        # 60일 고점
         high60 = df["high"].iloc[-61:-21].max() if len(df) >= 61 else None
         if high60:
-            # 20일 전~10일 전에 고점 돌파한 적이 있고, 그 후 눌림이 돌파가를 지킴, 오늘 재상승
             mid = df.iloc[-21:-1]
             broke = (mid["close"] > high60).any()
             if broke:
@@ -159,54 +238,41 @@ def check_patterns(df, code, name, is_kospi200):
                     return {"pattern": "P2", "score": SCORE_MAP["P2"], "reason": f"전고점 {int(high60)}원 돌파 후 눌림 지지, 오늘 재상승", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-
-    # === P3: 쌍바닥 ===
     try:
         window = df.iloc[-61:]
-        # 두 개의 저점 찾기: 전체 저점과 그 이후 저점
         low1_idx = window["low"].idxmin()
-        # low1 이후 구간
         after = window.loc[low1_idx+1:]
         if len(after) >= 10:
             low2_idx = after["low"].idxmin()
             low1 = float(window.loc[low1_idx, "low"])
             low2 = float(after.loc[low2_idx, "low"])
-            # 두 번째 바닥이 더 높고, 사이 고점 돌파
             mid_high = window.loc[low1_idx:low2_idx, "high"].max() if low2_idx > low1_idx else 0
             if low2 > low1 * 1.01 and close > mid_high and change_rate >= 1:
                 return {"pattern": "P3", "score": SCORE_MAP["P3"], "reason": f"쌍바닥 형성, 두번째 바닥이 더 높고 중간고점 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-
-    # === P4: 볼린저 스퀴즈 ===
     try:
         closes = df["close"]
         ma20 = closes.rolling(20).mean()
         std20 = closes.rolling(20).std()
         upper = ma20 + std20 * 2
-        lower = ma20 - std20 * 2
-        # 최근 5일 중 밴드폭이 좁았던 적이 있음
-        band_width = (upper - lower) / ma20 * 100
+        band_width = (upper - (ma20 - std20 * 2)) / ma20 * 100
         recent_narrow = (band_width.iloc[-6:-1] < 10).any()
         if recent_narrow and close > float(upper.iloc[-1]) and close > open_p and close >= high - (high - low) * 0.3:
             return {"pattern": "P4", "score": SCORE_MAP["P4"], "reason": f"볼린저 밴드 축소 후 상단 돌파, 고가 근처 마감", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-
-    # === P5: 엔벨로프 하단 반등 (KOSPI200만) ===
     if is_kospi200:
         try:
             closes = df["close"]
             ma20 = closes.rolling(20).mean()
             env_low = ma20 * 0.90
             rsi14 = rsi(closes, 14)
-            # 최근 3일 중 엔벨로프 하단 터치 + RSI 30 이하 + 오늘 양봉
             touched = (df["low"].iloc[-4:-1] <= env_low.iloc[-4:-1]).any()
             if touched and float(rsi14.iloc[-2]) < 35 and close > open_p and change_rate >= 1:
                 return {"pattern": "P5", "score": SCORE_MAP["P5"], "reason": f"KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
         except:
             pass
-
     return None
 
 def process_one(item, kospi200_set):
@@ -229,14 +295,10 @@ def main():
         print("전종목 0개 - 종목 목록을 못 가져왔어요. 저장 안 하고 끝냅니다. (가짜 0개 방지)")
         return
     kospi200_set = get_kospi200_set()
-    # 기준일: 오늘 KST 기준 가장 최근 거래일 - 야후에서 005930으로 확인
-    # 간단히: 오늘에서 주말 빼기
-    today = get_kst_today()
-    # 기준일은 오늘에서 가장 가까운 평일 (토/일이면 금요일)
+    today = datetime.datetime.now(KST).date()
     base_date = today
     while base_date.weekday() >= 5:
         base_date -= datetime.timedelta(days=1)
-    # 장 마감 전(15:40 전)에 돌면 전날로
     now_kst = datetime.datetime.now(KST)
     if now_kst.hour < 16:
         base_date -= datetime.timedelta(days=1)
@@ -244,7 +306,6 @@ def main():
             base_date -= datetime.timedelta(days=1)
     base_str = base_date.strftime("%Y-%m-%d")
     print(f"기준일 {base_str}, 전종목 {len(tickers)}개")
-
     stocks = []
     with ThreadPoolExecutor(max_workers=20) as ex:
         futures = {ex.submit(process_one, it, kospi200_set): it for it in tickers}
@@ -253,19 +314,14 @@ def main():
                 r = fut.result()
                 if r:
                     stocks.append(r)
-            except Exception as e:
+            except:
                 pass
-    # 점수 순 정렬
     stocks = sorted(stocks, key=lambda x: x["score"], reverse=True)
     counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
     print(f"완료: {base_str} {len(stocks)}개, {counts}")
-
-    # result.json 저장
     result = {"date": base_str, "count": len(stocks), "stocks": stocks}
     with open(os.path.join(DATA_DIR, "result.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
-
-    # history / details - 날짜별로 누적
     hist_path = os.path.join(DATA_DIR, "discovery_history.json")
     det_path = os.path.join(DATA_DIR, "discovery_details.json")
     try:
@@ -276,7 +332,6 @@ def main():
         det = json.load(open(det_path, encoding="utf-8")) if os.path.exists(det_path) else []
     except:
         det = []
-    # 같은 날짜 있으면 교체
     hist = [h for h in hist if h.get("date") != base_str]
     det = [d for d in det if d.get("date") != base_str]
     hist.append({"date": base_str, "counts": counts, "total": len(stocks)})
