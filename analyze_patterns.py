@@ -24,7 +24,7 @@ PATTERN_NAME = {
 }
 
 def get_tickers_naver():
-    # 길 1: 네이버 API 직접 - FDR이 쓰는 긁어오기보다 덜 막혀
+    # 고친 주소: finance.naver.com/api/...
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
         "Referer": "https://finance.naver.com/sise/sise_market_sum.naver",
@@ -35,15 +35,16 @@ def get_tickers_naver():
         market = "KOSPI" if sosok == 0 else "KOSDAQ"
         page = 1
         while page <= 10:
-            url = f"https://api.finance.naver.com/sise/siseMarketSum.naver?json=true&page={page}&pageSize=500&sosok={sosok}"
+            url = f"https://finance.naver.com/api/sise/siseMarketSum.naver?json=true&page={page}&pageSize=500&sosok={sosok}"
             try:
                 r = requests.get(url, headers=headers, timeout=10)
                 if r.status_code != 200:
-                    print(f"네이버 API {market} page {page} 상태 {r.status_code}")
+                    print(f"네이버 API {market} page {page} 상태 {r.status_code} 내용 {r.text[:100]}")
                     break
                 j = r.json()
                 items = j.get("result", {}).get("itemList", [])
                 if not items:
+                    print(f"네이버 API {market} 빈 목록")
                     break
                 for it in items:
                     code = it.get("cd")
@@ -62,7 +63,18 @@ def get_tickers_naver():
     return tickers
 
 def get_tickers_yahoo():
-    # 길 2: 야후 스크리너 - 깃허브에서 잘 뚫려
+    # 야후는 표(crumb)가 필요해. 먼저 표를 받아오고 스크리너 돌려
+    try:
+        sess = requests.Session()
+        sess.headers.update({"User-Agent": "Mozilla/5.0"})
+        sess.get("https://fc.yahoo.com", timeout=10)
+        crumb_resp = sess.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10)
+        crumb = crumb_resp.text.strip() if crumb_resp.status_code == 200 else ""
+        print(f"야후 crumb: {'받음' if crumb else '못받음'}")
+    except Exception as e:
+        print(f"야후 crumb 실패: {e}")
+        sess = requests.Session()
+        crumb = ""
     headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json"}
     tickers = []
     for exch in ["KSC", "KOS"]:
@@ -70,9 +82,12 @@ def get_tickers_yahoo():
         while True:
             payload = {"size": 1000, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["exchange", exch]}}
             try:
-                r = requests.post("https://query1.finance.yahoo.com/v1/finance/screener", json=payload, headers=headers, timeout=15)
+                url = f"https://query1.finance.yahoo.com/v1/finance/screener"
+                if crumb:
+                    url += f"?crumb={crumb}"
+                r = sess.post(url, json=payload, headers=headers, timeout=15)
                 if r.status_code != 200:
-                    print(f"야후 스크리너 {exch} 상태 {r.status_code}")
+                    print(f"야후 스크리너 {exch} 상태 {r.status_code} 내용 {r.text[:100]}")
                     break
                 j = r.json()
                 res = j.get("finance", {}).get("result", [])
@@ -97,6 +112,48 @@ def get_tickers_yahoo():
     print(f"야후 스크리너 결과: {len(tickers)}개")
     return tickers
 
+def get_tickers_github_raw():
+    # 깃허브에 있는 KRX 목록 파일 - 깃허브 컴퓨터는 깃허브 파일을 제일 잘 가져와
+    urls = [
+        "https://raw.githubusercontent.com/FinanceData/FinanceDataReader/master/FinanceDataReader/data/krx_listing.csv",
+        "https://raw.githubusercontent.com/FinanceData/FinanceDataReader/main/FinanceDataReader/data/krx_listing.csv",
+    ]
+    for url in urls:
+        try:
+            r = requests.get(url, timeout=15)
+            print(f"깃허브 raw 시도 {url} 상태 {r.status_code}")
+            if r.status_code != 200:
+                continue
+            # csv 파싱 - Code, Name 컬럼 찾기
+            from io import StringIO
+            df = pd.read_csv(StringIO(r.text))
+            print(f"깃허브 raw 컬럼: {list(df.columns)[:5]} 행수 {len(df)}")
+            # 컬럼 이름 맞추기
+            code_col = None
+            name_col = None
+            for c in df.columns:
+                if c.lower() in ["code", "종목코드", "cd"]:
+                    code_col = c
+                if c.lower() in ["name", "종목명", "nm"]:
+                    name_col = c
+            if code_col is None or name_col is None:
+                # 첫 두 컬럼으로 가정
+                code_col = df.columns[0]
+                name_col = df.columns[1]
+            tickers = []
+            for _, row in df.iterrows():
+                code = str(row[code_col]).zfill(6)
+                name = str(row[name_col])
+                if len(code) == 6 and code.isdigit() and name != "nan":
+                    tickers.append({"code": code, "name": name, "market": ""})
+            print(f"깃허브 raw 결과: {len(tickers)}개")
+            if len(tickers) > 2000:
+                return tickers
+        except Exception as e:
+            print(f"깃허브 raw 실패 {url}: {e}")
+            continue
+    return []
+
 def get_tickers_fdr():
     if not HAS_FDR:
         return []
@@ -120,23 +177,26 @@ def get_tickers():
     if len(t) > 2000:
         print(f"종목목록 가져옴 네이버: {len(t)}개")
         return t
-    print("네이버로 부족해서 야후로 시도")
+    print("네이버 부족, 야후 시도")
     t2 = get_tickers_yahoo()
     if len(t2) > 2000:
         print(f"종목목록 가져옴 야후: {len(t2)}개")
         return t2
-    print("야후도 부족해서 FDR로 시도")
-    t3 = get_tickers_fdr()
+    print("야후 부족, 깃허브 raw 시도")
+    t3 = get_tickers_github_raw()
     if len(t3) > 2000:
-        print(f"종목목록 가져옴 FDR: {len(t3)}개")
+        print(f"종목목록 가져옴 깃허브: {len(t3)}개")
         return t3
-    # 제일 많은 걸로라도 반환
-    best = max([t, t2, t3], key=len)
+    print("깃허브 부족, FDR 시도")
+    t4 = get_tickers_fdr()
+    if len(t4) > 2000:
+        print(f"종목목록 가져옴 FDR: {len(t4)}개")
+        return t4
+    best = max([t, t2, t3, t4], key=len)
     return best
 
 def get_kospi200_set():
     s = set()
-    # 모바일 네이버 KOSPI200 구성종목
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         for page in [1, 2]:
@@ -147,7 +207,6 @@ def get_kospi200_set():
             j = r.json()
             stocks = j.get("stocks", []) or j.get("result", {}).get("stocks", [])
             if not stocks and isinstance(j, dict):
-                # 다른 형태일 수 있음
                 stocks = j.get("items", [])
             for it in stocks:
                 code = it.get("itemCode") or it.get("code") or it.get("cd")
@@ -216,7 +275,6 @@ def check_patterns(df, code, name, is_kospi200):
     change_rate = (close - float(prev["close"])) / float(prev["close"]) * 100 if float(prev["close"]) != 0 else 0
     avg_vol20 = df["volume"].iloc[-21:-1].mean() if len(df) >= 22 else 0
     vol_ratio = round(vol / avg_vol20, 2) if avg_vol20 and avg_vol20 > 0 else 0
-
     try:
         box = df.iloc[-31:-1]
         box_high = box["high"].max()
