@@ -149,7 +149,9 @@ if st.session_state.menu == "발굴":
 
         st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
 
-        st.markdown(f'<div class="count-line">전체: {len(stocks)}개 · 패턴1: {counts["P1"]}개 · 패턴2: {counts["P2"]}개 · 패턴3: {counts["P3"]}개 · 패턴4: {counts["P4"]}개 · 패턴5: {counts["P5"]}개</div>', unsafe_allow_html=True)
+        # 개수줄: 전체 · 12개[2칸]([1칸]패턴1 · 2개[2칸]패턴2 · 1개[2칸]패턴3 · 2개[2칸]패턴4 · 3개[2칸]패턴5 · 4개[1칸])
+        count_html = f'전체 · {len(stocks)}개&nbsp;&nbsp;(&nbsp;패턴1 · {counts["P1"]}개&nbsp;&nbsp;패턴2 · {counts["P2"]}개&nbsp;&nbsp;패턴3 · {counts["P3"]}개&nbsp;&nbsp;패턴4 · {counts["P4"]}개&nbsp;&nbsp;패턴5 · {counts["P5"]}개&nbsp;)'
+        st.markdown(f'<div class="count-line">{count_html}</div>', unsafe_allow_html=True)
 
         if len(stocks) == 0:
             st.markdown("<div style='text-align:center; margin-top:80px;'><h3>패턴에 맞는 종목이 없어요...</h3><p>오늘은 살 게 없다는 뜻이에요.</p></div>", unsafe_allow_html=True)
