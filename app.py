@@ -66,23 +66,26 @@ div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContai
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
     font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
 }
-/* 매매일지 업로드 = 백업파일 다운로드 버튼과 같은 모양 + 글자 잘 보이게 */
-div[data-testid="stFileUploader"] { width: 100% !important; }
+/* 매매일지 업로드 - 200MB 문구 완전 제거: 박스 높이 고정 + 넘치는 문구 잘라내기 + 전부 숨기기 */
+div[data-testid="stFileUploader"] { width: 100% !important; height: 38px !important; overflow: hidden !important; }
+div[data-testid="stFileUploader"] > div { height: 38px !important; overflow: hidden !important; }
 div[data-testid="stFileUploader"] label { display: none !important; }
-div[data-testid="stFileUploader"] small { display: none !important; }
-div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
+div[data-testid="stFileUploader"] small { display: none !important; height: 0 !important; font-size: 0 !important; visibility: hidden !important; }
+div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; height: 0 !important; visibility: hidden !important; }
+div[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; height: 0 !important; }
+div[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] { display: none !important; height: 0 !important; }
 div[data-testid="stFileUploader"] > div > div:last-child { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
 div[data-testid="stFileUploader"] section {
     background: #262730 !important;
     border: 1px solid #555 !important;
     border-radius: 8px !important;
-    padding: 0 !important; min-height: 38px !important; height: 38px !important;
+    padding: 0 !important; min-height: 38px !important; height: 38px !important; max-height: 38px !important;
     display: flex !important; justify-content: center !important; align-items: center !important;
-    position: relative !important;
+    position: relative !important; overflow: hidden !important;
 }
 div[data-testid="stFileUploader"] section > div { width: 100% !important; display: flex !important; justify-content: center !important; align-items: center !important; }
 div[data-testid="stFileUploader"] section > div > div { width: 100% !important; display: flex !important; justify-content: center !important; }
-div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section svg { display: none !important; }
+div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section svg, div[data-testid="stFileUploader"] section small, div[data-testid="stFileUploader"] section span { display: none !important; height: 0 !important; }
 div[data-testid="stFileUploader"] section button {
     width: 100% !important; height: 36px !important; min-height: 36px !important;
     background: #262730 !important; border: none !important;
@@ -201,15 +204,24 @@ if "j_score" not in st.session_state:
     st.session_state.j_score = 78
 if "clear_after_add" not in st.session_state:
     st.session_state.clear_after_add = False
+if "stop_loss" not in st.session_state:
+    st.session_state.stop_loss = 0
+if "target_price" not in st.session_state:
+    st.session_state.target_price = 0
+if "prev_buy_for_sl" not in st.session_state:
+    st.session_state.prev_buy_for_sl = 0
 
 # 기록추가 후 초기화는 위젯이 만들어지기 전에 여기서만 함 (팝업 안에서 지우면 에러남)
 if st.session_state.get("clear_after_add"):
-    for k in ["j_name","j_code","buy_price","buy_qty","sell_price","sell_qty","j_memo","j_date"]:
+    for k in ["j_name","j_code","buy_price","buy_qty","sell_price","sell_qty","j_memo","j_date","stop_loss","target_price","prev_buy_for_sl"]:
         if k in st.session_state:
             del st.session_state[k]
     st.session_state.prev_j_name = ""
     st.session_state.j_pattern = PATTERN_OPTIONS[1]
     st.session_state.j_score = 78
+    st.session_state.stop_loss = 0
+    st.session_state.target_price = 0
+    st.session_state.prev_buy_for_sl = 0
     st.session_state.clear_after_add = False
 
 if st.session_state.get("j_name", "") != st.session_state.prev_j_name:
@@ -261,6 +273,18 @@ def journal_dialog():
         sell_amount = int(sell_price) * int(sell_qty)
         st.text_input("매도금액", value=f"{sell_amount:,}", key=f"sell_amt_{sell_price}_{sell_qty}", disabled=True)
 
+    # 손절가 / 목표가 - 매수가 바뀌면 자동 계산, 직접 수정도 가능
+    if buy_price != st.session_state.get("prev_buy_for_sl", 0):
+        st.session_state.stop_loss = int(buy_price * 0.95) if buy_price else 0
+        st.session_state.target_price = int(buy_price * 1.10) if buy_price else 0
+        st.session_state.prev_buy_for_sl = buy_price
+
+    sl_c, tg_c = st.columns(2, gap="small")
+    with sl_c:
+        stop_loss = st.number_input("손절가 (-5%)", min_value=0, key="stop_loss")
+    with tg_c:
+        target_price = st.number_input("목표가 (+10%)", min_value=0, key="target_price")
+
     j_memo = st.text_input("메모", key="j_memo", placeholder="직접 입력")
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
 
@@ -279,6 +303,7 @@ def journal_dialog():
                     "pattern_score": int(st.session_state.j_score),
                     "buy_price": int(buy_price), "buy_qty": int(buy_qty), "buy_amount": int(buy_amount),
                     "sell_price": int(sell_price), "sell_qty": int(sell_qty), "sell_amount": int(sell_amount),
+                    "stop_loss": int(stop_loss), "target_price": int(target_price),
                     "memo": j_memo,
                 }
                 st.session_state.journal.append(new_entry)
@@ -383,7 +408,7 @@ if st.session_state.menu == "발굴":
                             st.markdown(f'<div class="card-reason">{s.get("reason","")}</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
 
-# ============ 2. 매매일지 - 보유중도 오늘 종가로 자동계산 ============
+# ============ 2. 매매일지 - 보유중도 오늘 종가로 자동계산 + 칸 넓이 자동조절 ============
 elif st.session_state.menu == "매매일지":
     up_col, down_col = st.columns(2, gap="small")
     with up_col:
@@ -425,7 +450,26 @@ elif st.session_state.menu == "매매일지":
         if e.get("memo"):
             g["memo"] = e.get("memo","")
 
-    h_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
+    # 표 칸 넓이 = 입력내용 길이 기준으로 자동 조절
+    def _w(vals, min_w=0.5, max_w=2.2, per_char=0.13):
+        m = max([len(str(v)) for v in vals] + [1])
+        return max(min_w, min(max_w, m * per_char + 0.3))
+
+    if groups:
+        date_w = _w([g["date"] for g in groups.values()] + ["날짜"], 0.9, 1.1, 0.09)
+        name_w = _w([g["name"] for g in groups.values()] + ["종목"], 0.8, 1.8, 0.14)
+        pat_w = _w([g["pattern"] for g in groups.values()] + ["패턴"], 0.5, 0.8, 0.12)
+        qty_w = _w([f"{g['buy_qty']-g['sell_qty']}주" for g in groups.values()] + ["수량"], 0.5, 0.9, 0.12)
+        buy_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["매수금"], 0.8, 1.4, 0.11)
+        rate_w = _w(["수익률", "12.3%"], 0.6, 0.9, 0.11)
+        profit_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["수익금"], 0.8, 1.4, 0.11)
+        memo_w = _w([g["memo"] for g in groups.values()] + ["메모"], 0.6, 2.4, 0.09)
+        del_w = 0.5
+        col_weights = [date_w, name_w, pat_w, qty_w, buy_w, rate_w, profit_w, memo_w, del_w]
+    else:
+        col_weights = [1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6]
+
+    h_cols = st.columns(col_weights, gap="small")
     headers = ["날짜", "종목", "패턴", "수량", "매수금", "수익률", "수익금", "메모", "삭제"]
     for hc, h in zip(h_cols, headers):
         with hc:
@@ -463,7 +507,7 @@ elif st.session_state.menu == "매매일지":
             rate_str = f"{rate:.1f}%"
             profit_str = f"{int(realized):,}원"
 
-        r_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
+        r_cols = st.columns(col_weights, gap="small")
         with r_cols[0]:
             st.write(g["date"])
         with r_cols[1]:
@@ -526,6 +570,8 @@ div[data-testid="stVerticalBlockBorderWrapper"] button {
     padding-top: 0px !important; padding-bottom: 0px !important;
     font-size: 12px !important; line-height: 21px !important;
 }
+div[data-testid="stFileUploader"] { height: 38px !important; overflow: hidden !important; }
+div[data-testid="stFileUploader"] small, div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
 </style>
 """, unsafe_allow_html=True)
 
