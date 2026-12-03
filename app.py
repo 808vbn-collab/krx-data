@@ -8,11 +8,11 @@ st.set_page_config(page_title="KRX 종목발굴", layout="wide")
 st.markdown("""
 <style>
 .english-top { font-size:13px !important; letter-spacing:3px; color:#a0a0a0; margin:0 0 8px 0 !important; padding-left:12px !important; }
-.big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:2px 0 0 0 !important; padding:0; }
+.big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:2px 0 16px 0 !important; padding:0 0 4px 0 !important; }
 .big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
-.count-line { font-size:16px; margin:10px 0 34px 0 !important; }
-.date-text { font-size:18px; font-weight:600; white-space:nowrap; margin-top:0 !important; padding-top:0 !important; }
+.count-line { font-size:16px; margin:10px 0 44px 0 !important; }
+.date-text { font-size:18px; font-weight:600; white-space:nowrap; margin-top:10px !important; margin-bottom:14px !important; padding-top:0 !important; }
 .footer { text-align:center; color:#888; font-size:13px; margin-top:40px; }
 div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] {
     background: transparent !important;
@@ -31,7 +31,7 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
 div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
 div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !important; }
 hr { margin: 2px 0 !important; }
-div[data-testid="stDivider"] { margin: 2px 0 !important; padding: 0 !important; }
+div[data-testid="stDivider"] { margin: 6px 0 6px 0 !important; padding: 0 !important; }
 div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
 .naver-inline {
     display: inline-flex !important; align-items: center !important; justify-content: center !important;
