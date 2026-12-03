@@ -25,14 +25,21 @@ div[data-testid="stHorizontalBlock"] > div:nth-child(2) button { height: 30px !i
 
 st.markdown('<div class="main-title">Stock Screener</div>', unsafe_allow_html=True)
 
-def load_json(path, default):
-    if os.path.exists(path):
-        try:
-            with open(path, encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return default
+RAW_BASE = "https://raw.githubusercontent.com/808vbn-collab/krx-data/main/data"
+
+@st.cache_data(ttl=300)
+def load_json_raw(name, default):
+    try:
+        r = requests.get(f"{RAW_BASE}/{name}", timeout=10)
+        if r.status_code == 200:
+            return r.json()
+    except Exception:
+        pass
     return default
+
+def load_json(path, default):
+    name = path.split("/")[-1]
+    return load_json_raw(name, default)
 
 @st.cache_data(ttl=3600)
 def calc_pattern_return(code, disc_date_str):
@@ -120,6 +127,7 @@ if menu == "발굴종목":
     col_date, col_refresh, col_empty = st.columns([2, 1, 4])
     col_date.markdown(f'<div class="date-text">기준일: {data.get("date", "")}</div>', unsafe_allow_html=True)
     if col_refresh.button("새로고침"):
+        st.cache_data.clear()
         st.rerun()
     st.markdown(f'<div class="count-text">전체: {len(stocks)}개 &nbsp;·&nbsp; 패턴1: {counts["P1"]}개 &nbsp;·&nbsp; 패턴2: {counts["P2"]}개 &nbsp;·&nbsp; 패턴3: {counts["P3"]}개 &nbsp;·&nbsp; 패턴4: {counts["P4"]}개 &nbsp;·&nbsp; 패턴5: {counts["P5"]}개</div>', unsafe_allow_html=True)
     if len(stocks) == 0:
@@ -236,7 +244,6 @@ elif menu == "백테스트":
         "P4": "패턴4 · 볼린저 스퀴즈",
         "P5": "패턴5 · 엔벨로프 하단 반등",
     }
-    # 제목 전부 가운데
     h1, h2, h3, h4, h5, h6, h7 = st.columns([2.2, 0.9, 0.9, 0.9, 0.9, 0.9, 1.4])
     h1.markdown('<div style="text-align:center"><b>패턴명</b></div>', unsafe_allow_html=True)
     h2.markdown('<div style="text-align:center"><b>발생 횟수</b></div>', unsafe_allow_html=True)
