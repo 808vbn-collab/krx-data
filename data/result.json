@@ -18,15 +18,15 @@
     {
       "pattern": "P4",
       "score": 76,
-      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 3.06배",
+      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 2.97배",
       "change_rate": 6.93,
-      "vol_ratio": 3.06,
+      "vol_ratio": 2.97,
       "close": 2130,
       "code": "065690",
       "name": "파커스",
       "pattern_name": "볼린저 스퀴즈",
       "is_kospi200": false,
-      "volume_ratio": 3.06
+      "volume_ratio": 2.97
     },
     {
       "pattern": "P4",
@@ -59,26 +59,26 @@
       "score": 74,
       "reason": "쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파",
       "change_rate": 22.03,
-      "vol_ratio": 26.61,
+      "vol_ratio": 26.73,
       "close": 11910,
       "code": "006345",
       "name": "대원전선우",
       "pattern_name": "쌍바닥 형성 후 상승",
       "is_kospi200": false,
-      "volume_ratio": 26.61
+      "volume_ratio": 26.73
     },
     {
       "pattern": "P3",
       "score": 74,
       "reason": "쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파",
       "change_rate": 4.89,
-      "vol_ratio": 1.33,
+      "vol_ratio": 1.34,
       "close": 17590,
       "code": "086670",
       "name": "비엠티",
       "pattern_name": "쌍바닥 형성 후 상승",
       "is_kospi200": false,
-      "volume_ratio": 1.33
+      "volume_ratio": 1.34
     },
     {
       "pattern": "P1",
@@ -96,15 +96,15 @@
     {
       "pattern": "P1",
       "score": 72,
-      "reason": "30일 박스 12.6% 횡보 후 거래량 2.63배 장대양봉 돌파",
+      "reason": "30일 박스 12.6% 횡보 후 거래량 2.64배 장대양봉 돌파",
       "change_rate": 6.73,
-      "vol_ratio": 2.63,
+      "vol_ratio": 2.64,
       "close": 4680,
       "code": "042500",
       "name": "링네트",
       "pattern_name": "횡보 후 장대양봉",
       "is_kospi200": false,
-      "volume_ratio": 2.63
+      "volume_ratio": 2.64
     },
     {
       "pattern": "P5",
@@ -137,26 +137,26 @@
       "score": 70,
       "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
       "change_rate": 12.12,
-      "vol_ratio": 1.3,
+      "vol_ratio": 1.31,
       "close": 46250,
       "code": "112610",
       "name": "씨에스윈드",
       "pattern_name": "엔벨로프 하단 반등",
       "is_kospi200": true,
-      "volume_ratio": 1.3
+      "volume_ratio": 1.31
     },
     {
       "pattern": "P5",
       "score": 70,
       "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
       "change_rate": 5.13,
-      "vol_ratio": 1.63,
+      "vol_ratio": 1.64,
       "close": 48200,
       "code": "375500",
       "name": "DL이앤씨",
       "pattern_name": "엔벨로프 하단 반등",
       "is_kospi200": true,
-      "volume_ratio": 1.63
+      "volume_ratio": 1.64
     }
   ]
 }
