@@ -46,7 +46,7 @@ div[data-testid="column"] { padding-left: 2px !important; padding-right: 2px !im
     white-space: nowrap !important;
 }
 .refresh-btn:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
-/* 카드 안 네이버 버튼 - 높이 24px, 코드 바로 옆에 붙이기 */
+/* 카드 안 네이버 버튼 - 높이 24px, 코드 옆 3칸 띄우기 */
 .naver-inline {
     display: inline-flex !important;
     align-items: center !important;
@@ -61,7 +61,7 @@ div[data-testid="column"] { padding-left: 2px !important; padding-right: 2px !im
     background: transparent !important;
     text-decoration: none !important;
     white-space: nowrap !important;
-    margin-left: 4px !important;
+    margin-left: 12px !important;
 }
 .naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
 </style>
@@ -166,7 +166,7 @@ if st.session_state.menu == "발굴":
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
                         st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
-                        # 종목명 (종목코드) 옆에 네이버 버튼을 한 줄에 붙이기 - 컬럼 안 씀
+                        # 종목명 (종목코드) 옆 3칸 띄우고 네이버 버튼
                         st.markdown(
                             f'<div style="display:flex; align-items:center; flex-wrap:nowrap;">'
                             f'<span style="font-weight:700; white-space:nowrap;">{s["name"]} ({s["code"]}){mark}</span>'
