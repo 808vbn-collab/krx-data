@@ -66,31 +66,32 @@ try:
 except:
     pass
 
-# --- 상단: 제목 + 메뉴 4개 - 아래쪽 맞춤 ---
+# --- 상단: 제목 + 메뉴 4개 - 아래쪽 맞춤, 오른쪽 맞춤 ---
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
     st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
     st.markdown('<a href="?menu=발굴" class="big-title-link">종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
-    m1, m2, m3, m4 = st.columns(4, vertical_alignment="bottom")
+    # 왼쪽에 빈칸을 둬서 오른쪽 맞춤 + gap="small"으로 간격 50% 축소
+    _, m1, m2, m3, m4 = st.columns([1.2, 1, 1, 1, 1], vertical_alignment="bottom", gap="small")
     with m1:
-        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom", gap="small")
         with c:
             if st.button("종목발굴", use_container_width=True):
                 st.session_state.menu = "발굴"
     with m2:
-        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom", gap="small")
         with c:
             if st.button("매매일지", use_container_width=True):
                 st.session_state.menu = "매매일지"
     with m3:
-        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom", gap="small")
         with c:
             if st.button("패턴성과", use_container_width=True):
                 st.session_state.menu = "성과"
     with m4:
-        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom", gap="small")
         with c:
             if st.button("패턴기준", use_container_width=True):
                 st.session_state.menu = "설명"
@@ -129,11 +130,14 @@ if st.session_state.menu == "발굴":
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
                         st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
+                        # 종목명 옆에 네이버 버튼 - 넓이 60%로 줄여서 오른쪽에 붙이기
                         c_name, c_naver = st.columns([3, 1], vertical_alignment="center")
                         with c_name:
                             st.markdown(f"**{s['name']}** ({s['code']}){mark}")
                         with c_naver:
-                            st.link_button("NAVER", f"https://finance.naver.com/item/main.naver?code={s['code']}", use_container_width=True)
+                            _, c_btn = st.columns([0.4, 0.6], vertical_alignment="center", gap="small")
+                            with c_btn:
+                                st.link_button("NAVER", f"https://finance.naver.com/item/main.naver?code={s['code']}", use_container_width=True)
                         st.write(f"{s['pattern']} · {s.get('pattern_name','')} · {s['score']}점")
                         st.caption(f"{s.get('reason','')}")
                         st.caption(f"종가 {s.get('close',0)}원  |  등락률 {s.get('change_rate',0)}%  |  거래량 {s.get('volume_ratio',0)}배")
