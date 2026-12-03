@@ -2,7 +2,7 @@ import streamlit as st
 import json, os, datetime
 import pandas as pd
 
-st.set_page_config(page_title="종목발굴", layout="wide")
+st.set_page_config(page_title="KRX 종목발굴", layout="wide")
 
 # --- 디자인 ---
 st.markdown("""
@@ -73,7 +73,7 @@ except:
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
     st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
-    st.markdown('<a href="?menu=발굴" class="big-title-link">종목발굴</a>', unsafe_allow_html=True)
+    st.markdown('<a href="?menu=발굴" class="big-title-link">KRX 종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
     # 왼쪽에 빈칸을 둬서 오른쪽 맞춤 + 간격 50% 축소
