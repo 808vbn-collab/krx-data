@@ -7,8 +7,9 @@ st.set_page_config(page_title="종목발굴", layout="wide")
 # --- 디자인 ---
 st.markdown("""
 <style>
-.english-top { font-size:13px !important; letter-spacing:3px; color:#a0a0a0; margin:0; padding:0; }
-.big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:0; padding:0; }
+/* 영어: 한 칸 들여쓰기 + 제목이랑 간격 벌리기 */
+.english-top { font-size:13px !important; letter-spacing:3px; color:#a0a0a0; margin:0 0 8px 0 !important; padding-left:12px !important; }
+.big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:2px 0 0 0 !important; padding:0; }
 .big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
 .count-line { font-size:16px; margin:10px 0; }
@@ -57,7 +58,6 @@ details = load_json("discovery_details.json") or []
 if "menu" not in st.session_state:
     st.session_state.menu = "발굴"
 
-# 제목 클릭하면 홈으로 - URL 파라미터로 처리
 try:
     qp = st.query_params
     qmenu = qp.get("menu")
@@ -66,27 +66,34 @@ try:
 except:
     pass
 
-# --- 상단: 제목 + 메뉴 4개 ---
-col_title, col_menu = st.columns([1.2, 2.8])
+# --- 상단: 제목 + 메뉴 4개 - 아래쪽 맞춤 ---
+col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
-    # 영어 위로, 제목 크게
     st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
     st.markdown('<a href="?menu=발굴" class="big-title-link">종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
-    m1, m2, m3, m4 = st.columns(4)
+    m1, m2, m3, m4 = st.columns(4, vertical_alignment="bottom")
     with m1:
-        if st.button("종목발굴", use_container_width=True):
-            st.session_state.menu = "발굴"
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        with c:
+            if st.button("종목발굴", use_container_width=True):
+                st.session_state.menu = "발굴"
     with m2:
-        if st.button("매매일지", use_container_width=True):
-            st.session_state.menu = "매매일지"
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        with c:
+            if st.button("매매일지", use_container_width=True):
+                st.session_state.menu = "매매일지"
     with m3:
-        if st.button("패턴성과", use_container_width=True):
-            st.session_state.menu = "성과"
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        with c:
+            if st.button("패턴성과", use_container_width=True):
+                st.session_state.menu = "성과"
     with m4:
-        if st.button("패턴기준", use_container_width=True):
-            st.session_state.menu = "설명"
+        _, c, _ = st.columns([0.2, 0.6, 0.2], vertical_alignment="bottom")
+        with c:
+            if st.button("패턴기준", use_container_width=True):
+                st.session_state.menu = "설명"
 
 st.divider()
 
@@ -112,7 +119,6 @@ if st.session_state.menu == "발굴":
         if len(stocks) == 0:
             st.markdown("<div style='text-align:center; margin-top:80px;'><h3>패턴에 맞는 종목이 없어요...</h3><p>오늘은 살 게 없다는 뜻이에요.</p></div>", unsafe_allow_html=True)
         else:
-            # 한 줄에 2개씩
             for i in range(0, len(stocks), 2):
                 cols = st.columns(2)
                 for j in range(2):
@@ -123,7 +129,6 @@ if st.session_state.menu == "발굴":
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
                         st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
-                        # 종목명 옆에 네이버 버튼
                         c_name, c_naver = st.columns([3, 1], vertical_alignment="center")
                         with c_name:
                             st.markdown(f"**{s['name']}** ({s['code']}){mark}")
