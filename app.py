@@ -2,17 +2,18 @@ import streamlit as st
 import json, os, datetime
 import pandas as pd
 
-st.set_page_config(page_title="KRX 종목 발굴", layout="wide")
+st.set_page_config(page_title="종목발굴", layout="wide")
 
-# --- 디자인: 흰 배경 없애기 ---
+# --- 디자인 ---
 st.markdown("""
 <style>
-.main-title { font-size:44px !important; font-weight:800; color:white; margin:0; padding:0; text-decoration:none !important; }
+.english-top { font-size:13px !important; letter-spacing:3px; color:#a0a0a0; margin:0; padding:0; }
+.big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:0; padding:0; }
+.big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
 .count-line { font-size:16px; margin:10px 0; }
 .date-text { font-size:18px; font-weight:600; }
 .footer { text-align:center; color:#888; font-size:13px; margin-top:40px; }
-/* 흰 배경 없애기 - 이게 핵심 */
 div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] {
     background: transparent !important;
 }
@@ -22,6 +23,16 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
     border-radius: 12px;
     padding: 14px;
     margin-bottom: 12px;
+}
+/* 네이버 버튼 높이 80%로 - 원래 38px -> 30px */
+div[data-testid="stLinkButton"] a {
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 2px 12px !important;
+    font-size: 13px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -46,13 +57,21 @@ details = load_json("discovery_details.json") or []
 if "menu" not in st.session_state:
     st.session_state.menu = "발굴"
 
+# 제목 클릭하면 홈으로 - URL 파라미터로 처리
+try:
+    qp = st.query_params
+    qmenu = qp.get("menu")
+    if qmenu == "발굴":
+        st.session_state.menu = "발굴"
+except:
+    pass
+
 # --- 상단: 제목 + 메뉴 4개 ---
 col_title, col_menu = st.columns([1.2, 2.8])
 with col_title:
-    if st.button("KRX 종목 발굴", key="title_btn"):
-        st.session_state.menu = "발굴"
-        st.rerun()
-    st.markdown('<div class="sub-title">Stock Screener</div>', unsafe_allow_html=True)
+    # 영어 위로, 제목 크게
+    st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
+    st.markdown('<a href="?menu=발굴" class="big-title-link">종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
     m1, m2, m3, m4 = st.columns(4)
@@ -63,10 +82,10 @@ with col_menu:
         if st.button("매매일지", use_container_width=True):
             st.session_state.menu = "매매일지"
     with m3:
-        if st.button("패턴별 성과보기", use_container_width=True):
+        if st.button("패턴성과", use_container_width=True):
             st.session_state.menu = "성과"
     with m4:
-        if st.button("패턴설명", use_container_width=True):
+        if st.button("패턴기준", use_container_width=True):
             st.session_state.menu = "설명"
 
 st.divider()
@@ -104,11 +123,15 @@ if st.session_state.menu == "발굴":
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
                         st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
-                        st.write(f"**{s['name']}** ({s['code']}){mark}")
+                        # 종목명 옆에 네이버 버튼
+                        c_name, c_naver = st.columns([3, 1], vertical_alignment="center")
+                        with c_name:
+                            st.markdown(f"**{s['name']}** ({s['code']}){mark}")
+                        with c_naver:
+                            st.link_button("NAVER", f"https://finance.naver.com/item/main.naver?code={s['code']}", use_container_width=True)
                         st.write(f"{s['pattern']} · {s.get('pattern_name','')} · {s['score']}점")
                         st.caption(f"{s.get('reason','')}")
                         st.caption(f"종가 {s.get('close',0)}원  |  등락률 {s.get('change_rate',0)}%  |  거래량 {s.get('volume_ratio',0)}배")
-                        st.link_button("NAVER", f"https://finance.naver.com/item/main.naver?code={s['code']}")
                         st.markdown('</div>', unsafe_allow_html=True)
 
 # ============ 2. 매매일지 ============
@@ -147,9 +170,9 @@ elif st.session_state.menu == "매매일지":
                 st.session_state.journal = []
                 st.rerun()
 
-# ============ 3. 패턴별 성과보기 ============
+# ============ 3. 패턴성과 ============
 elif st.session_state.menu == "성과":
-    st.subheader("패턴별 성과보기 (26. 12. 1 ~ 오늘)")
+    st.subheader("패턴성과 (26. 12. 1 ~ 오늘)")
     st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
     if not hist:
         st.write("아직 저장된 기록이 없어요.")
@@ -166,9 +189,9 @@ elif st.session_state.menu == "성과":
             rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":"데이터 쌓이는 중"})
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
-# ============ 4. 패턴설명 ============
+# ============ 4. 패턴기준 ============
 else:
-    st.subheader("패턴 설명")
+    st.subheader("패턴기준")
     st.write("**공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.**")
     st.write("- **패턴1 · 횡보 후 장대양봉**: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파")
     st.write("- **패턴2 · 전고점 돌파 후 N자형 상승**: 전고점 뚫고 눌렸다가 다시 올라갈 때")
