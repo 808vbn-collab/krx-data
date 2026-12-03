@@ -37,23 +37,6 @@ div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !im
 hr { margin: 2px 0 !important; }
 div[data-testid="stDivider"] { margin: 2px 0 !important; padding: 0 !important; }
 div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
-.refresh-btn {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 100% !important;
-    height: 23px !important;
-    min-height: 23px !important;
-    padding: 0 8px !important;
-    font-size: 13px !important;
-    background: transparent !important;
-    color: white !important;
-    border: 1px solid #555 !important;
-    border-radius: 8px !important;
-    text-decoration: none !important;
-    white-space: nowrap !important;
-}
-.refresh-btn:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
 .naver-inline {
     display: inline-flex !important;
     align-items: center !important;
@@ -127,15 +110,15 @@ try:
 except:
     pass
 
-# --- 상단: 제목 + 메뉴 4개 - 아래쪽 맞춤, 오른쪽 맞춤 ---
-# 버튼 넓이 지금보다 30% 늘림, 버튼 사이 간격은 그대로
+# --- 상단: 제목 + 메뉴 5개 - 아래쪽 맞춤, 오른쪽 맞춤 ---
+# 종목발굴, 매매일지, 패턴성과, 패턴기준, 화면고침 - 5개 다 같은 크기, 화면고침이 제일 오른쪽
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
     st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
     st.markdown('<a href="?menu=발굴" class="big-title-link">KRX 종목발굴</a>', unsafe_allow_html=True)
 
 with col_menu:
-    _, b1, g1, b2, g2, b3, g3, b4 = st.columns([3.94, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37], vertical_alignment="bottom", gap="small")
+    _, b1, g1, b2, g2, b3, g3, b4, g4, b5 = st.columns([2.35, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37], vertical_alignment="bottom", gap="small")
     with b1:
         if st.button("종목발굴", use_container_width=True):
             st.session_state.menu = "발굴"
@@ -148,6 +131,10 @@ with col_menu:
     with b4:
         if st.button("패턴기준", use_container_width=True):
             st.session_state.menu = "설명"
+    with b5:
+        if st.button("화면고침", use_container_width=True):
+            st.cache_data.clear()
+            st.rerun()
 
 st.divider()
 
@@ -160,13 +147,7 @@ if st.session_state.menu == "발굴":
         stocks = result.get("stocks", [])
         counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
 
-        d_col, gap_col, r_col, _ = st.columns([2.2, 0.15, 0.7, 4.0], vertical_alignment="center", gap="small")
-        with d_col:
-            st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
-        with gap_col:
-            st.markdown('&nbsp;&nbsp;&nbsp;', unsafe_allow_html=True)
-        with r_col:
-            st.markdown('<a href="?menu=발굴&refresh=1" class="refresh-btn">새로고침</a>', unsafe_allow_html=True)
+        st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
 
         st.markdown(f'<div class="count-line">전체: {len(stocks)}개 · 패턴1: {counts["P1"]}개 · 패턴2: {counts["P2"]}개 · 패턴3: {counts["P3"]}개 · 패턴4: {counts["P4"]}개 · 패턴5: {counts["P5"]}개</div>', unsafe_allow_html=True)
 
