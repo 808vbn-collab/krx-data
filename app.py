@@ -296,7 +296,7 @@ with col_menu:
         if st.button("패턴기준", use_container_width=True):
             st.session_state.menu = "설명"
     with b5:
-        if st.button("화면고침", use_container_width=True):
+        if st.button("최신데이터", use_container_width=True):
             st.cache_data.clear()
             st.rerun()
 
