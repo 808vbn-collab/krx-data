@@ -66,26 +66,23 @@ div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContai
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
     font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
 }
-/* 매매일지 업로드 - 200MB 문구 완전 제거: 박스 높이 고정 + 넘치는 문구 잘라내기 + 전부 숨기기 */
-div[data-testid="stFileUploader"] { width: 100% !important; height: 38px !important; overflow: hidden !important; }
-div[data-testid="stFileUploader"] > div { height: 38px !important; overflow: hidden !important; }
+/* 매매일지 업로드 - 200MB 문구만 숨기고 버튼명은 살리기 */
+div[data-testid="stFileUploader"] { width: 100% !important; }
 div[data-testid="stFileUploader"] label { display: none !important; }
-div[data-testid="stFileUploader"] small { display: none !important; height: 0 !important; font-size: 0 !important; visibility: hidden !important; }
-div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; height: 0 !important; visibility: hidden !important; }
-div[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; height: 0 !important; }
-div[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] { display: none !important; height: 0 !important; }
-div[data-testid="stFileUploader"] > div > div:last-child { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+div[data-testid="stFileUploader"] small { display: none !important; }
+div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
+div[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; }
 div[data-testid="stFileUploader"] section {
     background: #262730 !important;
     border: 1px solid #555 !important;
     border-radius: 8px !important;
-    padding: 0 !important; min-height: 38px !important; height: 38px !important; max-height: 38px !important;
+    padding: 0 !important; min-height: 38px !important; height: 38px !important;
     display: flex !important; justify-content: center !important; align-items: center !important;
-    position: relative !important; overflow: hidden !important;
+    position: relative !important;
 }
 div[data-testid="stFileUploader"] section > div { width: 100% !important; display: flex !important; justify-content: center !important; align-items: center !important; }
 div[data-testid="stFileUploader"] section > div > div { width: 100% !important; display: flex !important; justify-content: center !important; }
-div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section svg, div[data-testid="stFileUploader"] section small, div[data-testid="stFileUploader"] section span { display: none !important; height: 0 !important; }
+div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section svg { display: none !important; }
 div[data-testid="stFileUploader"] section button {
     width: 100% !important; height: 36px !important; min-height: 36px !important;
     background: #262730 !important; border: none !important;
@@ -102,6 +99,7 @@ div[data-testid="stFileUploader"] section button::after {
     transform: translate(-50%, -50%) !important;
     white-space: nowrap !important;
     pointer-events: none !important;
+    display: block !important; visibility: visible !important;
 }
 div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !important; }
 /* 매매일지 입력 팝업 넓이 = 지금의 60% */
@@ -273,7 +271,7 @@ def journal_dialog():
         sell_amount = int(sell_price) * int(sell_qty)
         st.text_input("매도금액", value=f"{sell_amount:,}", key=f"sell_amt_{sell_price}_{sell_qty}", disabled=True)
 
-    # 손절가 / 목표가 - 매수가 바뀌면 자동 계산, 직접 수정도 가능
+    # 손절가 / 익절가 - 매수가 바뀌면 자동 계산, 직접 수정도 가능
     if buy_price != st.session_state.get("prev_buy_for_sl", 0):
         st.session_state.stop_loss = int(buy_price * 0.95) if buy_price else 0
         st.session_state.target_price = int(buy_price * 1.10) if buy_price else 0
@@ -283,7 +281,7 @@ def journal_dialog():
     with sl_c:
         stop_loss = st.number_input("손절가 (-5%)", min_value=0, key="stop_loss")
     with tg_c:
-        target_price = st.number_input("목표가 (+10%)", min_value=0, key="target_price")
+        target_price = st.number_input("익절가 (+10%)", min_value=0, key="target_price")
 
     j_memo = st.text_input("메모", key="j_memo", placeholder="직접 입력")
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
@@ -408,7 +406,7 @@ if st.session_state.menu == "발굴":
                             st.markdown(f'<div class="card-reason">{s.get("reason","")}</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
 
-# ============ 2. 매매일지 - 보유중도 오늘 종가로 자동계산 + 칸 넓이 자동조절 ============
+# ============ 2. 매매일지 - 보유중도 오늘 종가로 자동계산 + 칸 넓이 자동조절 + 손절/익절 ============
 elif st.session_state.menu == "매매일지":
     up_col, down_col = st.columns(2, gap="small")
     with up_col:
@@ -439,7 +437,8 @@ elif st.session_state.menu == "매매일지":
         key = e.get("code", e.get("name"))
         if key not in groups:
             groups[key] = {"date": e.get("date",""), "name": e.get("name",""), "code": e.get("code",""), "pattern": e.get("pattern",""),
-                           "buy_qty": 0, "buy_amount": 0, "sell_qty": 0, "sell_amount": 0, "memo": e.get("memo","")}
+                           "buy_qty": 0, "buy_amount": 0, "sell_qty": 0, "sell_amount": 0, "memo": e.get("memo",""),
+                           "stop_loss": 0, "target_price": 0}
         g = groups[key]
         if e.get("date","") < g["date"]:
             g["date"] = e.get("date","")
@@ -449,6 +448,11 @@ elif st.session_state.menu == "매매일지":
         g["sell_amount"] += int(e.get("sell_amount", 0) or 0)
         if e.get("memo"):
             g["memo"] = e.get("memo","")
+        # 팝업에서 직접 고친 손절/익절이 있으면 그 값 우선, 없으면 나중에 평균매수가로 자동계산
+        if e.get("stop_loss") and not g["stop_loss"]:
+            g["stop_loss"] = int(e.get("stop_loss"))
+        if e.get("target_price") and not g["target_price"]:
+            g["target_price"] = int(e.get("target_price"))
 
     # 표 칸 넓이 = 입력내용 길이 기준으로 자동 조절
     def _w(vals, min_w=0.5, max_w=2.2, per_char=0.13):
@@ -460,17 +464,19 @@ elif st.session_state.menu == "매매일지":
         name_w = _w([g["name"] for g in groups.values()] + ["종목"], 0.8, 1.8, 0.14)
         pat_w = _w([g["pattern"] for g in groups.values()] + ["패턴"], 0.5, 0.8, 0.12)
         qty_w = _w([f"{g['buy_qty']-g['sell_qty']}주" for g in groups.values()] + ["수량"], 0.5, 0.9, 0.12)
-        buy_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["매수금"], 0.8, 1.4, 0.11)
+        buy_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["매수금"], 0.8, 1.3, 0.11)
+        stop_w = _w([f"{int(g['buy_amount']/g['buy_qty']*0.95) if g['buy_qty'] else 0:,}원" for g in groups.values()] + ["손절가"], 0.8, 1.2, 0.11)
+        target_w = _w([f"{int(g['buy_amount']/g['buy_qty']*1.10) if g['buy_qty'] else 0:,}원" for g in groups.values()] + ["익절가"], 0.8, 1.2, 0.11)
         rate_w = _w(["수익률", "12.3%"], 0.6, 0.9, 0.11)
-        profit_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["수익금"], 0.8, 1.4, 0.11)
-        memo_w = _w([g["memo"] for g in groups.values()] + ["메모"], 0.6, 2.4, 0.09)
+        profit_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["수익금"], 0.8, 1.3, 0.11)
+        memo_w = _w([g["memo"] for g in groups.values()] + ["메모"], 0.6, 2.0, 0.09)
         del_w = 0.5
-        col_weights = [date_w, name_w, pat_w, qty_w, buy_w, rate_w, profit_w, memo_w, del_w]
+        col_weights = [date_w, name_w, pat_w, qty_w, buy_w, stop_w, target_w, rate_w, profit_w, memo_w, del_w]
     else:
-        col_weights = [1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6]
+        col_weights = [1.0, 1.1, 0.6, 0.6, 0.9, 0.9, 0.9, 0.7, 0.9, 1.0, 0.5]
 
     h_cols = st.columns(col_weights, gap="small")
-    headers = ["날짜", "종목", "패턴", "수량", "매수금", "수익률", "수익금", "메모", "삭제"]
+    headers = ["날짜", "종목", "패턴", "수량", "매수금", "손절가", "익절가", "수익률", "수익금", "메모", "삭제"]
     for hc, h in zip(h_cols, headers):
         with hc:
             st.markdown(f"**{h}**")
@@ -479,6 +485,16 @@ elif st.session_state.menu == "매매일지":
     for code, g in groups.items():
         avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
         remain = g["buy_qty"] - g["sell_qty"]
+        # 손절/익절 자동입력: 저장된 값이 있으면 그거, 없으면 평균매수가 기준 자동계산
+        if g.get("stop_loss"):
+            stop_display = g["stop_loss"]
+        else:
+            stop_display = int(avg_buy * 0.95) if avg_buy else 0
+        if g.get("target_price"):
+            target_display = g["target_price"]
+        else:
+            target_display = int(avg_buy * 1.10) if avg_buy else 0
+
         realized = 0
         if g["sell_qty"] > 0:
             cost_sold = avg_buy * g["sell_qty"]
@@ -519,12 +535,16 @@ elif st.session_state.menu == "매매일지":
         with r_cols[4]:
             st.write(f"{g['buy_amount']:,}원")
         with r_cols[5]:
-            st.write(rate_str)
+            st.write(f"{stop_display:,}원")
         with r_cols[6]:
-            st.write(profit_str)
+            st.write(f"{target_display:,}원")
         with r_cols[7]:
-            st.write(g["memo"])
+            st.write(rate_str)
         with r_cols[8]:
+            st.write(profit_str)
+        with r_cols[9]:
+            st.write(g["memo"])
+        with r_cols[10]:
             if st.button("✕", key=f"del_{code}", use_container_width=True):
                 st.session_state.journal = [e for e in st.session_state.journal if e.get("code") != code]
                 save_journal(st.session_state.journal)
@@ -570,8 +590,8 @@ div[data-testid="stVerticalBlockBorderWrapper"] button {
     padding-top: 0px !important; padding-bottom: 0px !important;
     font-size: 12px !important; line-height: 21px !important;
 }
-div[data-testid="stFileUploader"] { height: 38px !important; overflow: hidden !important; }
 div[data-testid="stFileUploader"] small, div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
+div[data-testid="stFileUploader"] section button::after { content: "매매일지 업로드" !important; color: #FFCC00 !important; font-size: 14px !important; font-weight: 600 !important; }
 </style>
 """, unsafe_allow_html=True)
 
