@@ -1,4 +1,5 @@
-pandas==2.2.2
-numpy==1.26.4
-requests==2.32.3
-finance-datareader==0.9.96
+streamlit
+pandas
+numpy
+requests
+FinanceDataReader
