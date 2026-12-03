@@ -28,16 +28,6 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
 /* 4개 버튼 사이 간격 50% 축소 */
 div[data-testid="stHorizontalBlock"] { gap: 0.25rem !important; }
 div[data-testid="column"] { padding-left: 2px !important; padding-right: 2px !important; }
-/* 네이버 버튼 높이 80%로 - 30px -> 24px */
-div[data-testid="stLinkButton"] a {
-    height: 24px !important;
-    min-height: 24px !important;
-    padding: 1px 8px !important;
-    font-size: 12px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-}
 /* 새로고침 버튼 - 넓이 50%, 높이 60% (38px -> 23px) */
 .refresh-btn {
     display: inline-flex !important;
@@ -56,6 +46,24 @@ div[data-testid="stLinkButton"] a {
     white-space: nowrap !important;
 }
 .refresh-btn:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
+/* 카드 안 네이버 버튼 - 높이 24px, 코드 바로 옆에 붙이기 */
+.naver-inline {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 1px 8px !important;
+    font-size: 12px !important;
+    border: 1px solid #555 !important;
+    border-radius: 6px !important;
+    color: white !important;
+    background: transparent !important;
+    text-decoration: none !important;
+    white-space: nowrap !important;
+    margin-left: 4px !important;
+}
+.naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -158,16 +166,14 @@ if st.session_state.menu == "발굴":
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
                         st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
-                        # 종목명 + 종목코드 옆 1칸 띄우고 네이버 버튼 - 높이 80%
-                        c_name, c_gap, c_naver = st.columns([3, 0.15, 0.9], vertical_alignment="center", gap="small")
-                        with c_name:
-                            st.markdown(f"**{s['name']}** ({s['code']}){mark}")
-                        with c_gap:
-                            st.markdown('&nbsp;', unsafe_allow_html=True)
-                        with c_naver:
-                            _, c_btn = st.columns([0.4, 0.6], vertical_alignment="center", gap="small")
-                            with c_btn:
-                                st.link_button("NAVER", f"https://finance.naver.com/item/main.naver?code={s['code']}", use_container_width=True)
+                        # 종목명 (종목코드) 옆에 네이버 버튼을 한 줄에 붙이기 - 컬럼 안 씀
+                        st.markdown(
+                            f'<div style="display:flex; align-items:center; flex-wrap:nowrap;">'
+                            f'<span style="font-weight:700; white-space:nowrap;">{s["name"]} ({s["code"]}){mark}</span>'
+                            f'<a href="https://finance.naver.com/item/main.naver?code={s["code"]}" target="_blank" class="naver-inline">NAVER</a>'
+                            f'</div>',
+                            unsafe_allow_html=True
+                        )
                         st.write(f"{s['pattern']} · {s.get('pattern_name','')} · {s['score']}점")
                         st.caption(f"{s.get('reason','')}")
                         st.caption(f"종가 {s.get('close',0)}원  |  등락률 {s.get('change_rate',0)}%  |  거래량 {s.get('volume_ratio',0)}배")
