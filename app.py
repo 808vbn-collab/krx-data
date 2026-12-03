@@ -13,7 +13,7 @@ st.markdown("""
 .big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
 .count-line { font-size:16px; margin:10px 0; }
-.date-text { font-size:18px; font-weight:600; }
+.date-text { font-size:18px; font-weight:600; white-space:nowrap; }
 .footer { text-align:center; color:#888; font-size:13px; margin-top:40px; }
 div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] {
     background: transparent !important;
@@ -38,6 +38,24 @@ div[data-testid="stLinkButton"] a {
     align-items: center !important;
     justify-content: center !important;
 }
+/* 새로고침 버튼 - 넓이 50%, 높이 60% (38px -> 23px) */
+.refresh-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 23px !important;
+    min-height: 23px !important;
+    padding: 0 8px !important;
+    font-size: 13px !important;
+    background: transparent !important;
+    color: white !important;
+    border: 1px solid #555 !important;
+    border-radius: 8px !important;
+    text-decoration: none !important;
+    white-space: nowrap !important;
+}
+.refresh-btn:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -61,10 +79,15 @@ details = load_json("discovery_details.json") or []
 if "menu" not in st.session_state:
     st.session_state.menu = "발굴"
 
+# 새로고침 / 제목 클릭 처리
 try:
     qp = st.query_params
-    qmenu = qp.get("menu")
-    if qmenu == "발굴":
+    if qp.get("refresh") == "1":
+        st.cache_data.clear()
+        st.query_params.clear()
+        st.session_state.menu = "발굴"
+        st.rerun()
+    if qp.get("menu") == "발굴":
         st.session_state.menu = "발굴"
 except:
     pass
@@ -111,13 +134,14 @@ if st.session_state.menu == "발굴":
         stocks = result.get("stocks", [])
         counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
 
-        c1, c2 = st.columns([4, 1])
-        with c1:
-            st.markdown(f'<div class="date-text">{date_str}</div>', unsafe_allow_html=True)
-        with c2:
-            if st.button("새로고침", use_container_width=True):
-                st.cache_data.clear()
-                st.rerun()
+        # 기준일 + 새로고침 한 줄 - 새로고침은 날짜 바로 옆 3칸 띄워서, 넓이 50% 높이 60%
+        d_col, gap_col, r_col, _ = st.columns([2.2, 0.15, 0.7, 4.0], vertical_alignment="center", gap="small")
+        with d_col:
+            st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
+        with gap_col:
+            st.markdown('&nbsp;&nbsp;&nbsp;', unsafe_allow_html=True)
+        with r_col:
+            st.markdown('<a href="?menu=발굴&refresh=1" class="refresh-btn">새로고침</a>', unsafe_allow_html=True)
 
         st.markdown(f'<div class="count-line">전체: {len(stocks)}개 · 패턴1: {counts["P1"]}개 · 패턴2: {counts["P2"]}개 · 패턴3: {counts["P3"]}개 · 패턴4: {counts["P4"]}개 · 패턴5: {counts["P5"]}개</div>', unsafe_allow_html=True)
 
