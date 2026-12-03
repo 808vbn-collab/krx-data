@@ -113,7 +113,6 @@ def get_tickers_yahoo():
                     sym = q.get("symbol", "")
                     code = sym.split(".")[0] if "." in sym else sym
                     name = q.get("shortName") or q.get("longName") or code
-                    # 시가총액도 같이 저장해 - KOSPI200을 뽑을 때 써
                     mc = q.get("marketCap", 0)
                     if isinstance(mc, dict):
                         mc = mc.get("raw", 0) or 0
@@ -214,9 +213,7 @@ def get_tickers():
     return best
 
 def get_kospi200_by_marketcap(tickers):
-    # KOSPI200 정의 그대로: KOSPI에서 시가총액 큰 200개
     try:
-        # tickers에 시가총액이 있으면 그걸로 바로 뽑아
         kospi = [t for t in tickers if t.get("market") in ["KSC", "KOSPI"] and t.get("marketCap", 0) > 0]
         print(f"KOSPI200 시가총액 방식: KOSPI 중 시가총액 있는 종목 {len(kospi)}개")
         if len(kospi) >= 200:
@@ -224,7 +221,6 @@ def get_kospi200_by_marketcap(tickers):
             s = set(t["code"] for t in kospi_sorted)
             print(f"KOSPI200 시가총액 방식 성공: {len(s)}개, 1위 {kospi_sorted[0]['name']} {kospi_sorted[0]['code']}")
             return s
-        # tickers에 시가총액이 없으면 야후에서 KSC만 따로 다시 가져와
         print("KOSPI200 시가총액이 tickers에 없어서 야후에서 다시 가져옴")
         sess = requests.Session()
         sess.headers.update({"User-Agent": "Mozilla/5.0"})
@@ -273,7 +269,6 @@ def get_kospi200_by_marketcap(tickers):
 
 def get_kospi200_set(tickers):
     s = set()
-    # 방법 1: 야후 지수 구성종목
     try:
         sess = requests.Session()
         sess.headers.update({"User-Agent": "Mozilla/5.0"})
@@ -309,41 +304,52 @@ def get_kospi200_set(tickers):
                     continue
     except Exception as e:
         print(f"KOSPI200 야후 실패: {e}")
-    # 방법 2: 시가총액 방식 - 이게 이제 메인 방법이야. 정의 그대로라서 제일 믿을 수 있어
     s2 = get_kospi200_by_marketcap(tickers)
     if len(s2) >= 150:
         print(f"KOSPI200 최종 시가총액 방식: {len(s2)}개")
         return s2
-    # 방법 3: 네이버, KRX는 이제 보조로만
-    try:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        for base in ["https://api.stock.naver.com", "https://m.stock.naver.com/api"]:
-            for page in [1, 2]:
-                url = f"{base}/index/KPI200/constituents?format=json&page={page}&pageSize=200"
-                r = requests.get(url, headers=headers, timeout=10)
-                print(f"KOSPI200 네이버 새API {base} page {page} 상태 {r.status_code}")
-                if r.status_code != 200:
-                    break
-                j = r.json()
-                stocks = []
-                if isinstance(j, dict):
-                    stocks = j.get("stocks", []) or j.get("result", {}).get("stocks", []) or j.get("items", []) or j.get("result", {}).get("items", [])
-                    if not stocks and isinstance(j.get("result"), list):
-                        stocks = j["result"]
-                for it in stocks:
-                    if isinstance(it, dict):
-                        code = it.get("itemCode") or it.get("code") or it.get("cd") or it.get("stockCode")
-                        if code:
-                            s.add(str(code).zfill(6))
-                if len(stocks) < 200:
-                    break
-            if len(s) > 100:
-                print(f"KOSPI200 네이버 새API 성공: {len(s)}개")
-                return s
-    except Exception as e:
-        print(f"KOSPI200 네이버 새API 실패: {e}")
     print(f"KOSPI200 최종: {len(s)}개")
     return s
+
+def get_korean_name(code, fallback):
+    # 최종 12개만 네이버에서 한국어 이름 가져오기
+    try:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        # 방법 1: 모바일 API
+        for url in [
+            f"https://m.stock.naver.com/api/stock/{code}/basic",
+            f"https://api.stock.naver.com/stock/{code}/basic",
+        ]:
+            try:
+                r = requests.get(url, headers=headers, timeout=5)
+                if r.status_code == 200:
+                    j = r.json()
+                    name = None
+                    if isinstance(j, dict):
+                        name = j.get("stockName") or j.get("name")
+                        if not name and isinstance(j.get("result"), dict):
+                            name = j["result"].get("stockName") or j["result"].get("name")
+                        if not name and isinstance(j.get("stock"), dict):
+                            name = j["stock"].get("stockName")
+                    if name and len(str(name)) < 30:
+                        return str(name).strip()
+            except:
+                continue
+        # 방법 2: PC 페이지 제목에서 긁기 - <title>멀티캠퍼스 : 네이버 금융</title>
+        r = requests.get(f"https://finance.naver.com/item/main.naver?code={code}", headers=headers, timeout=5)
+        if r.status_code == 200:
+            m = re.search(r'<title>(.*?) : 네이버', r.text)
+            if m:
+                name = m.group(1).strip()
+                if name and len(name) < 30 and "네이버" not in name:
+                    return name
+            # 방법 2-2: 종목명 패턴
+            m2 = re.search(r'\"stockName\"\s*:\s*\"([^\"]+)\"', r.text)
+            if m2:
+                return m2.group(1).strip()
+    except:
+        pass
+    return fallback
 
 def get_price_df(code):
     for suffix in [".KS", ".KQ"]:
@@ -499,6 +505,11 @@ def main():
             except:
                 pass
     stocks = sorted(stocks, key=lambda x: x["score"], reverse=True)
+    # 마지막에 12개만 한국어 이름으로 바꾸기
+    for s in stocks:
+        ko = get_korean_name(s["code"], s["name"])
+        print(f"이름 변환 {s['code']} {s['name']} -> {ko}")
+        s["name"] = ko
     counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
     print(f"완료: {base_str} {len(stocks)}개, {counts}")
     result = {"date": base_str, "count": len(stocks), "stocks": stocks}
