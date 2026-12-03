@@ -55,7 +55,7 @@ def get_tickers_naver():
                         code = it.get("cd")
                         name = it.get("nm")
                         if code and name:
-                            tickers.append({"code": code, "name": name, "market": market})
+                            tickers.append({"code": code, "name": name, "market": market, "marketCap": 0})
                     total = j.get("result", {}).get("totalCount", 0)
                     cnt = len([t for t in tickers if t["market"] == market])
                     if total and cnt >= total:
@@ -113,9 +113,13 @@ def get_tickers_yahoo():
                     sym = q.get("symbol", "")
                     code = sym.split(".")[0] if "." in sym else sym
                     name = q.get("shortName") or q.get("longName") or code
+                    # 시가총액도 같이 저장해 - KOSPI200을 뽑을 때 써
+                    mc = q.get("marketCap", 0)
+                    if isinstance(mc, dict):
+                        mc = mc.get("raw", 0) or 0
                     if len(code) == 6 and code.isdigit() and code not in seen:
                         seen.add(code)
-                        tickers.append({"code": code, "name": str(name), "market": exch})
+                        tickers.append({"code": code, "name": str(name), "market": exch, "marketCap": int(mc) if mc else 0})
                         exch_count += 1
                 offset += len(quotes)
                 if offset >= total:
@@ -160,7 +164,7 @@ def get_tickers_krx():
             name = it.get("ISU_NM")
             mkt = it.get("MKT_NM", "")
             if code and name and len(str(code)) == 6:
-                tickers.append({"code": str(code), "name": str(name), "market": mkt})
+                tickers.append({"code": str(code), "name": str(name), "market": mkt, "marketCap": 0})
         print(f"KRX 공식 결과: {len(tickers)}개")
         return tickers
     except Exception as e:
@@ -178,7 +182,7 @@ def get_tickers_fdr():
             name = str(row['Name'])
             if '스팩' in name:
                 continue
-            tickers.append({"code": code, "name": name, "market": str(row.get('Market', ''))})
+            tickers.append({"code": code, "name": name, "market": str(row.get('Market', '')), "marketCap": 0})
         print(f"FDR 결과: {len(tickers)}개")
         return tickers
     except Exception as e:
@@ -209,9 +213,67 @@ def get_tickers():
     print(f"제일 많은 걸로 사용: {len(best)}개")
     return best
 
-def get_kospi200_set():
+def get_kospi200_by_marketcap(tickers):
+    # KOSPI200 정의 그대로: KOSPI에서 시가총액 큰 200개
+    try:
+        # tickers에 시가총액이 있으면 그걸로 바로 뽑아
+        kospi = [t for t in tickers if t.get("market") in ["KSC", "KOSPI"] and t.get("marketCap", 0) > 0]
+        print(f"KOSPI200 시가총액 방식: KOSPI 중 시가총액 있는 종목 {len(kospi)}개")
+        if len(kospi) >= 200:
+            kospi_sorted = sorted(kospi, key=lambda x: x["marketCap"], reverse=True)[:200]
+            s = set(t["code"] for t in kospi_sorted)
+            print(f"KOSPI200 시가총액 방식 성공: {len(s)}개, 1위 {kospi_sorted[0]['name']} {kospi_sorted[0]['code']}")
+            return s
+        # tickers에 시가총액이 없으면 야후에서 KSC만 따로 다시 가져와
+        print("KOSPI200 시가총액이 tickers에 없어서 야후에서 다시 가져옴")
+        sess = requests.Session()
+        sess.headers.update({"User-Agent": "Mozilla/5.0"})
+        sess.get("https://fc.yahoo.com", timeout=10)
+        crumb_resp = sess.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10)
+        crumb = crumb_resp.text.strip() if crumb_resp.status_code == 200 else ""
+        headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json"}
+        all_kospi = []
+        offset = 0
+        while offset < 1000:
+            payload = {"size": 250, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["exchange", "KSC"]}}
+            url = "https://query1.finance.yahoo.com/v1/finance/screener"
+            if crumb:
+                url += f"?crumb={crumb}"
+            r = sess.post(url, json=payload, headers=headers, timeout=15)
+            if r.status_code != 200:
+                break
+            j = r.json()
+            res = j.get("finance", {}).get("result", [])
+            if not res:
+                break
+            quotes = res[0].get("quotes", [])
+            total = res[0].get("total", 0)
+            if not quotes:
+                break
+            for q in quotes:
+                sym = q.get("symbol", "")
+                code = sym.split(".")[0] if "." in sym else sym
+                mc = q.get("marketCap", 0)
+                if isinstance(mc, dict):
+                    mc = mc.get("raw", 0) or 0
+                if len(code) == 6 and code.isdigit():
+                    all_kospi.append({"code": code, "marketCap": int(mc) if mc else 0})
+            offset += len(quotes)
+            if offset >= total:
+                break
+        print(f"KOSPI200 야후 KSC 다시 가져옴 {len(all_kospi)}개")
+        all_kospi = [x for x in all_kospi if x["marketCap"] > 0]
+        all_kospi = sorted(all_kospi, key=lambda x: x["marketCap"], reverse=True)[:200]
+        s = set(x["code"] for x in all_kospi)
+        print(f"KOSPI200 시가총액 방식 2차 성공: {len(s)}개")
+        return s
+    except Exception as e:
+        print(f"KOSPI200 시가총액 방식 실패: {e}")
+        return set()
+
+def get_kospi200_set(tickers):
     s = set()
-    # 방법 1: 야후 지수 구성종목 직접 물어보기 - 제일 확실한 방법
+    # 방법 1: 야후 지수 구성종목
     try:
         sess = requests.Session()
         sess.headers.update({"User-Agent": "Mozilla/5.0"})
@@ -247,7 +309,12 @@ def get_kospi200_set():
                     continue
     except Exception as e:
         print(f"KOSPI200 야후 실패: {e}")
-    # 방법 2: 네이버 새 API - api.stock.naver.com
+    # 방법 2: 시가총액 방식 - 이게 이제 메인 방법이야. 정의 그대로라서 제일 믿을 수 있어
+    s2 = get_kospi200_by_marketcap(tickers)
+    if len(s2) >= 150:
+        print(f"KOSPI200 최종 시가총액 방식: {len(s2)}개")
+        return s2
+    # 방법 3: 네이버, KRX는 이제 보조로만
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         for base in ["https://api.stock.naver.com", "https://m.stock.naver.com/api"]:
@@ -275,59 +342,6 @@ def get_kospi200_set():
                 return s
     except Exception as e:
         print(f"KOSPI200 네이버 새API 실패: {e}")
-    # 방법 3: 네이버 KOSPI200 페이지 - 코드 패턴으로 긁기
-    try:
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-        url = "https://finance.naver.com/sise/sise_index.naver?code=KPI200"
-        r = requests.get(url, headers=headers, timeout=10)
-        print(f"KOSPI200 네이버 페이지 상태 {r.status_code} 길이 {len(r.text)}")
-        if r.status_code == 200:
-            # 종목 링크가 /item/main.naver?code=005930 형태야
-            codes = re.findall(r'code=(\d{6})', r.text)
-            uniq = set(codes)
-            print(f"KOSPI200 네이버 페이지에서 찾은 코드 {len(uniq)}개")
-            if len(uniq) > 100:
-                s.update(uniq)
-                print(f"KOSPI200 네이버 페이지 성공: {len(s)}개")
-                return s
-    except Exception as e:
-        print(f"KOSPI200 네이버 페이지 실패: {e}")
-    # 방법 4: KRX 공식
-    try:
-        today = datetime.datetime.now(KST).date()
-        trd = today
-        while trd.weekday() >= 5:
-            trd -= datetime.timedelta(days=1)
-        trd_str = trd.strftime("%Y%m%d")
-        url = "https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd"
-        headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://data.krx.co.kr/"}
-        data = {"bld": "DBMS/MDC/STAT/standard/MDCSTAT00601", "locale": "ko_KR", "trdDd": trd_str, "share": "1", "money": "1", "csvxls_isNo": "false", "idxCd": "1028"}
-        r = requests.post(url, data=data, headers=headers, timeout=15)
-        print(f"KOSPI200 KRX 시도 상태 {r.status_code}")
-        if r.status_code == 200:
-            j = r.json()
-            out = j.get("output", [])
-            for it in out:
-                code = it.get("ISU_CD") or it.get("code")
-                if code and len(str(code)) == 6:
-                    s.add(str(code).zfill(6))
-            if len(s) > 100:
-                print(f"KOSPI200 KRX: {len(s)}개")
-                return s
-    except Exception as e:
-        print(f"KOSPI200 KRX 실패: {e}")
-    # 방법 5: FDR
-    if HAS_FDR:
-        try:
-            df = fdr.StockListing('KOSPI200')
-            print(f"KOSPI200 FDR 행수 {len(df)}개")
-            for _, row in df.iterrows():
-                s.add(str(row['Code']).zfill(6))
-            if len(s) > 100:
-                print(f"KOSPI200 FDR 성공: {len(s)}개")
-                return s
-        except Exception as e:
-            print(f"KOSPI200 FDR 실패: {e}")
     print(f"KOSPI200 최종: {len(s)}개")
     return s
 
@@ -462,7 +476,7 @@ def main():
     if len(tickers) == 0:
         print("전종목 0개 - 종목 목록을 못 가져왔어요. 저장 안 하고 끝냅니다. (가짜 0개 방지)")
         return
-    kospi200_set = get_kospi200_set()
+    kospi200_set = get_kospi200_set(tickers)
     today = datetime.datetime.now(KST).date()
     base_date = today
     while base_date.weekday() >= 5:
