@@ -44,10 +44,10 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 16px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 20px 14px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div > div { overflow: visible !important; }
-/* 발굴 카드 안 매매하기 버튼만 높이 80% (38px -> 30px) */
+/* 발굴 카드 안 매매하기 버튼만 높이 지금의 70% (30px -> 21px) */
 div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button {
-    height: 30px !important; min-height: 30px !important; padding: 0 6px !important;
-    font-size: 13px !important; line-height: 1 !important; white-space: nowrap !important;
+    height: 21px !important; min-height: 21px !important; padding: 0 6px !important;
+    font-size: 12px !important; line-height: 1 !important; white-space: nowrap !important;
 }
 .small-record-btn button {
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
@@ -342,7 +342,7 @@ if st.session_state.menu == "발굴":
                     s = stocks[idx]
                     with cols[j]:
                         with st.container(border=True):
-                            # 카드 상단: 종목명(코드) + 3칸 띄우고 NAVER | 매매하기 (높이 80%, 넓이 70%)
+                            # 카드 상단: 종목명(코드) + 3칸 띄우고 NAVER | 매매하기 (높이 70%, 넓이 70%)
                             hc1, hc2 = st.columns([2.8, 1.2], gap="small", vertical_alignment="center")
                             with hc1:
                                 mark = " · KOSPI200" if s.get("is_kospi200") else ""
