@@ -28,12 +28,12 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
 /* 4개 버튼 사이 간격 50% 축소 */
 div[data-testid="stHorizontalBlock"] { gap: 0.25rem !important; }
 div[data-testid="column"] { padding-left: 2px !important; padding-right: 2px !important; }
-/* 네이버 버튼 높이 80%로 - 원래 38px -> 30px */
+/* 네이버 버튼 높이 80%로 - 30px -> 24px */
 div[data-testid="stLinkButton"] a {
-    height: 30px !important;
-    min-height: 30px !important;
-    padding: 2px 12px !important;
-    font-size: 13px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 1px 8px !important;
+    font-size: 12px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -158,9 +158,12 @@ if st.session_state.menu == "발굴":
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
                         st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
-                        c_name, c_naver = st.columns([3, 1], vertical_alignment="center")
+                        # 종목명 + 종목코드 옆 1칸 띄우고 네이버 버튼 - 높이 80%
+                        c_name, c_gap, c_naver = st.columns([3, 0.15, 0.9], vertical_alignment="center", gap="small")
                         with c_name:
                             st.markdown(f"**{s['name']}** ({s['code']}){mark}")
+                        with c_gap:
+                            st.markdown('&nbsp;', unsafe_allow_html=True)
                         with c_naver:
                             _, c_btn = st.columns([0.4, 0.6], vertical_alignment="center", gap="small")
                             with c_btn:
