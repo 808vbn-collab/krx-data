@@ -24,46 +24,58 @@ PATTERN_NAME = {
 }
 
 def get_tickers_naver():
-    # 고친 주소: finance.naver.com/api/...
+    # 네이버는 주소가 3개가 있어. 되는 거 하나만 쓰면 돼.
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
         "Referer": "https://finance.naver.com/sise/sise_market_sum.naver",
         "Accept": "application/json, text/plain, */*",
     }
-    tickers = []
-    for sosok in [0, 1]:
-        market = "KOSPI" if sosok == 0 else "KOSDAQ"
-        page = 1
-        while page <= 10:
-            url = f"https://finance.naver.com/api/sise/siseMarketSum.naver?json=true&page={page}&pageSize=500&sosok={sosok}"
-            try:
-                r = requests.get(url, headers=headers, timeout=10)
-                if r.status_code != 200:
-                    print(f"네이버 API {market} page {page} 상태 {r.status_code} 내용 {r.text[:100]}")
+    urls_template = [
+        "https://finance.naver.com/sise/siseMarketSum.naver?json=true&page={page}&pageSize=500&sosok={sosok}",
+        "https://api.finance.naver.com/sise/siseMarketSum.naver?json=true&page={page}&pageSize=500&sosok={sosok}",
+        "https://finance.naver.com/api/sise/siseMarketSum.naver?json=true&page={page}&pageSize=500&sosok={sosok}",
+    ]
+    for tpl in urls_template:
+        tickers = []
+        ok = True
+        for sosok in [0, 1]:
+            market = "KOSPI" if sosok == 0 else "KOSDAQ"
+            page = 1
+            while page <= 10:
+                url = tpl.format(page=page, sosok=sosok)
+                try:
+                    r = requests.get(url, headers=headers, timeout=10)
+                    if r.status_code != 200:
+                        print(f"네이버 시도 {tpl[:50]} {market} 상태 {r.status_code}")
+                        ok = False
+                        break
+                    j = r.json()
+                    items = j.get("result", {}).get("itemList", [])
+                    if not items:
+                        break
+                    for it in items:
+                        code = it.get("cd")
+                        name = it.get("nm")
+                        if code and name:
+                            tickers.append({"code": code, "name": name, "market": market})
+                    total = j.get("result", {}).get("totalCount", 0)
+                    cnt = len([t for t in tickers if t["market"] == market])
+                    if total and cnt >= total:
+                        break
+                    page += 1
+                except Exception as e:
+                    print(f"네이버 시도 에러: {e}")
+                    ok = False
                     break
-                j = r.json()
-                items = j.get("result", {}).get("itemList", [])
-                if not items:
-                    print(f"네이버 API {market} 빈 목록")
-                    break
-                for it in items:
-                    code = it.get("cd")
-                    name = it.get("nm")
-                    if code and name:
-                        tickers.append({"code": code, "name": name, "market": market})
-                total = j.get("result", {}).get("totalCount", 0)
-                cnt = len([t for t in tickers if t["market"] == market])
-                if total and cnt >= total:
-                    break
-                page += 1
-            except Exception as e:
-                print(f"네이버 API 에러 {market}: {e}")
+            if not ok:
                 break
-    print(f"네이버 API 결과: {len(tickers)}개")
-    return tickers
+        print(f"네이버 시도 결과 {tpl[:50]}: {len(tickers)}개")
+        if len(tickers) > 2000:
+            return tickers
+    return []
 
 def get_tickers_yahoo():
-    # 야후는 표(crumb)가 필요해. 먼저 표를 받아오고 스크리너 돌려
+    # 야후는 250개씩만 달라고 해야 해. 1000개는 너무 커서 거절해.
     try:
         sess = requests.Session()
         sess.headers.update({"User-Agent": "Mozilla/5.0"})
@@ -80,14 +92,14 @@ def get_tickers_yahoo():
     for exch in ["KSC", "KOS"]:
         offset = 0
         while True:
-            payload = {"size": 1000, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["exchange", exch]}}
+            payload = {"size": 250, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["exchange", exch]}}
             try:
-                url = f"https://query1.finance.yahoo.com/v1/finance/screener"
+                url = "https://query1.finance.yahoo.com/v1/finance/screener"
                 if crumb:
                     url += f"?crumb={crumb}"
                 r = sess.post(url, json=payload, headers=headers, timeout=15)
                 if r.status_code != 200:
-                    print(f"야후 스크리너 {exch} 상태 {r.status_code} 내용 {r.text[:100]}")
+                    print(f"야후 스크리너 {exch} 상태 {r.status_code} 내용 {r.text[:150]}")
                     break
                 j = r.json()
                 res = j.get("finance", {}).get("result", [])
@@ -112,47 +124,47 @@ def get_tickers_yahoo():
     print(f"야후 스크리너 결과: {len(tickers)}개")
     return tickers
 
-def get_tickers_github_raw():
-    # 깃허브에 있는 KRX 목록 파일 - 깃허브 컴퓨터는 깃허브 파일을 제일 잘 가져와
-    urls = [
-        "https://raw.githubusercontent.com/FinanceData/FinanceDataReader/master/FinanceDataReader/data/krx_listing.csv",
-        "https://raw.githubusercontent.com/FinanceData/FinanceDataReader/main/FinanceDataReader/data/krx_listing.csv",
-    ]
-    for url in urls:
-        try:
-            r = requests.get(url, timeout=15)
-            print(f"깃허브 raw 시도 {url} 상태 {r.status_code}")
-            if r.status_code != 200:
-                continue
-            # csv 파싱 - Code, Name 컬럼 찾기
-            from io import StringIO
-            df = pd.read_csv(StringIO(r.text))
-            print(f"깃허브 raw 컬럼: {list(df.columns)[:5]} 행수 {len(df)}")
-            # 컬럼 이름 맞추기
-            code_col = None
-            name_col = None
-            for c in df.columns:
-                if c.lower() in ["code", "종목코드", "cd"]:
-                    code_col = c
-                if c.lower() in ["name", "종목명", "nm"]:
-                    name_col = c
-            if code_col is None or name_col is None:
-                # 첫 두 컬럼으로 가정
-                code_col = df.columns[0]
-                name_col = df.columns[1]
-            tickers = []
-            for _, row in df.iterrows():
-                code = str(row[code_col]).zfill(6)
-                name = str(row[name_col])
-                if len(code) == 6 and code.isdigit() and name != "nan":
-                    tickers.append({"code": code, "name": name, "market": ""})
-            print(f"깃허브 raw 결과: {len(tickers)}개")
-            if len(tickers) > 2000:
-                return tickers
-        except Exception as e:
-            print(f"깃허브 raw 실패 {url}: {e}")
-            continue
-    return []
+def get_tickers_krx():
+    # KRX 공식 길 - POST로 종목 목록 달라고 해
+    try:
+        today = datetime.datetime.now(KST).date()
+        # 최근 거래일 찾기 - 오늘에서 주말 빼기
+        trd = today
+        while trd.weekday() >= 5:
+            trd -= datetime.timedelta(days=1)
+        trd_str = trd.strftime("%Y%m%d")
+        url = "https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd"
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Referer": "https://data.krx.co.kr/contents/MDC/MDI/mdiLoader/index.cmd?menuId=MDC0201020101",
+        }
+        data = {
+            "bld": "DBMS/MDC/STAT/standard/MDCSTAT01501",
+            "locale": "ko_KR",
+            "mktId": "ALL",
+            "trdDd": trd_str,
+            "share": "1",
+            "money": "1",
+            "csvxls_isNo": "false",
+        }
+        r = requests.post(url, data=data, headers=headers, timeout=20)
+        print(f"KRX 공식 시도 상태 {r.status_code}")
+        if r.status_code != 200:
+            return []
+        j = r.json()
+        out = j.get("output", [])
+        tickers = []
+        for it in out:
+            code = it.get("ISU_CD")
+            name = it.get("ISU_NM")
+            mkt = it.get("MKT_NM", "")
+            if code and name and len(str(code)) == 6:
+                tickers.append({"code": str(code), "name": str(name), "market": mkt})
+        print(f"KRX 공식 결과: {len(tickers)}개")
+        return tickers
+    except Exception as e:
+        print(f"KRX 공식 실패: {e}")
+        return []
 
 def get_tickers_fdr():
     if not HAS_FDR:
@@ -182,12 +194,12 @@ def get_tickers():
     if len(t2) > 2000:
         print(f"종목목록 가져옴 야후: {len(t2)}개")
         return t2
-    print("야후 부족, 깃허브 raw 시도")
-    t3 = get_tickers_github_raw()
+    print("야후 부족, KRX 공식 시도")
+    t3 = get_tickers_krx()
     if len(t3) > 2000:
-        print(f"종목목록 가져옴 깃허브: {len(t3)}개")
+        print(f"종목목록 가져옴 KRX: {len(t3)}개")
         return t3
-    print("깃허브 부족, FDR 시도")
+    print("KRX 부족, FDR 시도")
     t4 = get_tickers_fdr()
     if len(t4) > 2000:
         print(f"종목목록 가져옴 FDR: {len(t4)}개")
