@@ -211,70 +211,88 @@ def get_tickers():
 
 def get_kospi200_set():
     s = set()
-    # 방법 1: 야후 스크리너로 KOSPI200 지수에 속한 종목만 달라고 해
+    # 방법 1: 야후 지수 구성종목 직접 물어보기 - 제일 확실한 방법
     try:
         sess = requests.Session()
         sess.headers.update({"User-Agent": "Mozilla/5.0"})
         sess.get("https://fc.yahoo.com", timeout=10)
         crumb_resp = sess.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10)
         crumb = crumb_resp.text.strip() if crumb_resp.status_code == 200 else ""
-        headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json"}
-        # 야후 지수 필터: index가 ^KS200인 종목
-        for idx_code in ["^KS200", "KS200"]:
-            offset = 0
-            while offset < 500:
-                payload = {"size": 250, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["index", idx_code]}}
-                url = "https://query1.finance.yahoo.com/v1/finance/screener"
+        for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
+            for sym in ["%5EKS200", "^KS200"]:
+                url = f"https://{host}/v10/finance/quoteSummary/{sym}?modules=components"
                 if crumb:
-                    url += f"?crumb={crumb}"
-                r = sess.post(url, json=payload, headers=headers, timeout=15)
-                print(f"KOSPI200 야후 {idx_code} 상태 {r.status_code}")
+                    url += f"&crumb={crumb}"
+                try:
+                    r = sess.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+                    print(f"KOSPI200 야후 components {host} {sym} 상태 {r.status_code}")
+                    if r.status_code != 200:
+                        continue
+                    j = r.json()
+                    res = j.get("quoteSummary", {}).get("result", [])
+                    if not res:
+                        continue
+                    comps = res[0].get("components", {}).get("components", [])
+                    print(f"KOSPI200 야후 components 개수 {len(comps)}개")
+                    for c in comps:
+                        symbol = c.get("symbol", "")
+                        code = symbol.split(".")[0] if "." in symbol else symbol
+                        if len(code) == 6 and code.isdigit():
+                            s.add(code)
+                    if len(s) > 100:
+                        print(f"KOSPI200 야후 성공: {len(s)}개")
+                        return s
+                except Exception as e:
+                    print(f"KOSPI200 야후 components 실패: {e}")
+                    continue
+    except Exception as e:
+        print(f"KOSPI200 야후 실패: {e}")
+    # 방법 2: 네이버 새 API - api.stock.naver.com
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        for base in ["https://api.stock.naver.com", "https://m.stock.naver.com/api"]:
+            for page in [1, 2]:
+                url = f"{base}/index/KPI200/constituents?format=json&page={page}&pageSize=200"
+                r = requests.get(url, headers=headers, timeout=10)
+                print(f"KOSPI200 네이버 새API {base} page {page} 상태 {r.status_code}")
                 if r.status_code != 200:
                     break
                 j = r.json()
-                res = j.get("finance", {}).get("result", [])
-                if not res:
-                    break
-                quotes = res[0].get("quotes", [])
-                total = res[0].get("total", 0)
-                print(f"KOSPI200 야후 {idx_code} 전체 {total}개, 이번 {len(quotes)}개")
-                if not quotes:
-                    break
-                for q in quotes:
-                    sym = q.get("symbol", "")
-                    code = sym.split(".")[0] if "." in sym else sym
-                    if len(code) == 6 and code.isdigit():
-                        s.add(code)
-                offset += len(quotes)
-                if offset >= total:
+                stocks = []
+                if isinstance(j, dict):
+                    stocks = j.get("stocks", []) or j.get("result", {}).get("stocks", []) or j.get("items", []) or j.get("result", {}).get("items", [])
+                    if not stocks and isinstance(j.get("result"), list):
+                        stocks = j["result"]
+                for it in stocks:
+                    if isinstance(it, dict):
+                        code = it.get("itemCode") or it.get("code") or it.get("cd") or it.get("stockCode")
+                        if code:
+                            s.add(str(code).zfill(6))
+                if len(stocks) < 200:
                     break
             if len(s) > 100:
-                print(f"KOSPI200 야후 성공: {len(s)}개")
+                print(f"KOSPI200 네이버 새API 성공: {len(s)}개")
                 return s
     except Exception as e:
-        print(f"KOSPI200 야후 실패: {e}")
-    # 방법 2: 네이버 KOSPI200 페이지 긁어오기 - itemCode 6자리만 뽑아
+        print(f"KOSPI200 네이버 새API 실패: {e}")
+    # 방법 3: 네이버 KOSPI200 페이지 - 코드 패턴으로 긁기
     try:
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-        for url in [
-            "https://finance.naver.com/sise/sise_index.naver?code=KPI200",
-            "https://finance.naver.com/sise/entry.naver?code=KPI200",
-        ]:
-            r = requests.get(url, headers=headers, timeout=10)
-            print(f"KOSPI200 네이버 페이지 {url} 상태 {r.status_code}")
-            if r.status_code == 200:
-                codes = re.findall(r'code=(\d{6})', r.text)
-                # 중복 제거, 6자리 종목코드만
-                uniq = set(codes)
-                # KPI200 자체 코드 1028 같은 건 빼고, 200개 근처면 성공
-                uniq.discard("KPI200")
-                if len(uniq) > 100:
-                    s.update(uniq)
-                    print(f"KOSPI200 네이버 페이지 성공: {len(s)}개")
-                    return s
+        url = "https://finance.naver.com/sise/sise_index.naver?code=KPI200"
+        r = requests.get(url, headers=headers, timeout=10)
+        print(f"KOSPI200 네이버 페이지 상태 {r.status_code} 길이 {len(r.text)}")
+        if r.status_code == 200:
+            # 종목 링크가 /item/main.naver?code=005930 형태야
+            codes = re.findall(r'code=(\d{6})', r.text)
+            uniq = set(codes)
+            print(f"KOSPI200 네이버 페이지에서 찾은 코드 {len(uniq)}개")
+            if len(uniq) > 100:
+                s.update(uniq)
+                print(f"KOSPI200 네이버 페이지 성공: {len(s)}개")
+                return s
     except Exception as e:
         print(f"KOSPI200 네이버 페이지 실패: {e}")
-    # 방법 3: KRX 공식
+    # 방법 4: KRX 공식
     try:
         today = datetime.datetime.now(KST).date()
         trd = today
@@ -283,62 +301,33 @@ def get_kospi200_set():
         trd_str = trd.strftime("%Y%m%d")
         url = "https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd"
         headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://data.krx.co.kr/"}
-        for bld, extra in [
-            ("DBMS/MDC/STAT/standard/MDCSTAT00601", {"idxCd": "1028"}),
-        ]:
-            data = {"bld": bld, "locale": "ko_KR", "trdDd": trd_str, "share": "1", "money": "1", "csvxls_isNo": "false"}
-            data.update(extra)
-            r = requests.post(url, data=data, headers=headers, timeout=15)
-            print(f"KOSPI200 KRX 시도 상태 {r.status_code}")
-            if r.status_code == 200:
-                try:
-                    j = r.json()
-                    out = j.get("output", [])
-                    for it in out:
-                        code = it.get("ISU_CD") or it.get("code")
-                        if code and len(str(code)) == 6:
-                            s.add(str(code).zfill(6))
-                    if len(s) > 100:
-                        print(f"KOSPI200 KRX: {len(s)}개")
-                        return s
-                except:
-                    pass
+        data = {"bld": "DBMS/MDC/STAT/standard/MDCSTAT00601", "locale": "ko_KR", "trdDd": trd_str, "share": "1", "money": "1", "csvxls_isNo": "false", "idxCd": "1028"}
+        r = requests.post(url, data=data, headers=headers, timeout=15)
+        print(f"KOSPI200 KRX 시도 상태 {r.status_code}")
+        if r.status_code == 200:
+            j = r.json()
+            out = j.get("output", [])
+            for it in out:
+                code = it.get("ISU_CD") or it.get("code")
+                if code and len(str(code)) == 6:
+                    s.add(str(code).zfill(6))
+            if len(s) > 100:
+                print(f"KOSPI200 KRX: {len(s)}개")
+                return s
     except Exception as e:
         print(f"KOSPI200 KRX 실패: {e}")
-    # 방법 4: 모바일 네이버
-    try:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        for page in [1, 2]:
-            url = f"https://m.stock.naver.com/api/index/KPI200/constituents?format=json&page={page}&pageSize=200"
-            r = requests.get(url, headers=headers, timeout=10)
-            print(f"KOSPI200 모바일 page {page} 상태 {r.status_code} 내용 {r.text[:100]}")
-            if r.status_code != 200:
-                break
-            j = r.json()
-            # 구조가 여러 가지라서 다 뒤져봐
-            stocks = []
-            if isinstance(j, dict):
-                stocks = j.get("stocks", []) or j.get("result", {}).get("stocks", []) or j.get("items", []) or j.get("result", {}).get("items", [])
-                if not stocks and "result" in j and isinstance(j["result"], list):
-                    stocks = j["result"]
-            for it in stocks:
-                if isinstance(it, dict):
-                    code = it.get("itemCode") or it.get("code") or it.get("cd") or it.get("stockCode")
-                    if code:
-                        s.add(str(code).zfill(6))
-            if len(stocks) < 200:
-                break
-        print(f"KOSPI200 모바일: {len(s)}개")
-    except Exception as e:
-        print(f"KOSPI200 모바일 실패: {e}")
-    if len(s) == 0 and HAS_FDR:
+    # 방법 5: FDR
+    if HAS_FDR:
         try:
             df = fdr.StockListing('KOSPI200')
+            print(f"KOSPI200 FDR 행수 {len(df)}개")
             for _, row in df.iterrows():
                 s.add(str(row['Code']).zfill(6))
-            print(f"KOSPI200 FDR: {len(s)}개")
-        except:
-            pass
+            if len(s) > 100:
+                print(f"KOSPI200 FDR 성공: {len(s)}개")
+                return s
+        except Exception as e:
+            print(f"KOSPI200 FDR 실패: {e}")
     print(f"KOSPI200 최종: {len(s)}개")
     return s
 
@@ -428,7 +417,6 @@ def check_patterns(df, code, name, is_kospi200):
                     return {"pattern": "P3", "score": SCORE_MAP["P3"], "reason": f"쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
-    # P4 고쳤어: 어제는 밴드 안에 있어야 하고, 오늘 처음 뚫어야 하고, 거래량 1.5배 + 상승률 2% 이상이어야 해
     try:
         closes = df["close"]
         ma20 = closes.rolling(20).mean()
@@ -436,9 +424,7 @@ def check_patterns(df, code, name, is_kospi200):
         upper = ma20 + std20 * 2
         lower = ma20 - std20 * 2
         band_width = (upper - lower) / ma20 * 100
-        # 최근 3일 안에 밴드가 좁았던 적이 있고 (8% 이하로 더 빡세게)
         recent_narrow = (band_width.iloc[-4:-1] < 8).any()
-        # 어제까지 3일 중 2일 이상은 밴드 안에 있었어야 해 (이미 위에 있던 거 제외)
         inside_count = (closes.iloc[-4:-1] <= upper.iloc[-4:-1]).sum()
         if recent_narrow and inside_count >= 2 and prev_close <= float(upper.iloc[-1]) and close > float(upper.iloc[-1]) and close > open_p and close >= high - (high - low) * 0.3 and vol_ratio >= 1.5 and change_rate >= 2:
             return {"pattern": "P4", "score": SCORE_MAP["P4"], "reason": f"볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 {vol_ratio}배", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
