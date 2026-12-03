@@ -24,7 +24,6 @@ PATTERN_NAME = {
 }
 
 def get_tickers_naver():
-    # 네이버는 주소가 3개가 있어. 되는 거 하나만 쓰면 돼.
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
         "Referer": "https://finance.naver.com/sise/sise_market_sum.naver",
@@ -46,7 +45,6 @@ def get_tickers_naver():
                 try:
                     r = requests.get(url, headers=headers, timeout=10)
                     if r.status_code != 200:
-                        print(f"네이버 시도 {tpl[:50]} {market} 상태 {r.status_code}")
                         ok = False
                         break
                     j = r.json()
@@ -63,19 +61,17 @@ def get_tickers_naver():
                     if total and cnt >= total:
                         break
                     page += 1
-                except Exception as e:
-                    print(f"네이버 시도 에러: {e}")
+                except:
                     ok = False
                     break
             if not ok:
                 break
-        print(f"네이버 시도 결과 {tpl[:50]}: {len(tickers)}개")
+        print(f"네이버 시도 결과: {len(tickers)}개")
         if len(tickers) > 2000:
             return tickers
     return []
 
 def get_tickers_yahoo():
-    # 야후는 250개씩만 달라고 해야 해. 1000개는 너무 커서 거절해.
     try:
         sess = requests.Session()
         sess.headers.update({"User-Agent": "Mozilla/5.0"})
@@ -89,8 +85,11 @@ def get_tickers_yahoo():
         crumb = ""
     headers = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json"}
     tickers = []
-    for exch in ["KSC", "KOS"]:
+    seen = set()
+    # KOSPI는 KSC, KOE 둘 다 시도, KOSDAQ은 KOS, KQ 둘 다 시도 - 야후 코드가 여러 개라서
+    for exch in ["KSC", "KOE", "KOS", "KQ"]:
         offset = 0
+        exch_count = 0
         while True:
             payload = {"size": 250, "offset": offset, "sortField": "ticker", "sortType": "ASC", "quoteType": "EQUITY", "query": {"operator": "eq", "operands": ["exchange", exch]}}
             try:
@@ -99,7 +98,7 @@ def get_tickers_yahoo():
                     url += f"?crumb={crumb}"
                 r = sess.post(url, json=payload, headers=headers, timeout=15)
                 if r.status_code != 200:
-                    print(f"야후 스크리너 {exch} 상태 {r.status_code} 내용 {r.text[:150]}")
+                    print(f"야후 {exch} 상태 {r.status_code}")
                     break
                 j = r.json()
                 res = j.get("finance", {}).get("result", [])
@@ -107,28 +106,31 @@ def get_tickers_yahoo():
                     break
                 quotes = res[0].get("quotes", [])
                 total = res[0].get("total", 0)
+                if exch_count == 0:
+                    print(f"야후 {exch} 전체 {total}개")
                 if not quotes:
                     break
                 for q in quotes:
                     sym = q.get("symbol", "")
                     code = sym.split(".")[0] if "." in sym else sym
                     name = q.get("shortName") or q.get("longName") or code
-                    if len(code) == 6 and code.isdigit():
+                    if len(code) == 6 and code.isdigit() and code not in seen:
+                        seen.add(code)
                         tickers.append({"code": code, "name": str(name), "market": exch})
+                        exch_count += 1
                 offset += len(quotes)
                 if offset >= total:
                     break
             except Exception as e:
                 print(f"야후 스크리너 에러 {exch}: {e}")
                 break
+        print(f"야후 {exch} 가져옴 {exch_count}개, 누적 {len(tickers)}개")
     print(f"야후 스크리너 결과: {len(tickers)}개")
     return tickers
 
 def get_tickers_krx():
-    # KRX 공식 길 - POST로 종목 목록 달라고 해
     try:
         today = datetime.datetime.now(KST).date()
-        # 최근 거래일 찾기 - 오늘에서 주말 빼기
         trd = today
         while trd.weekday() >= 5:
             trd -= datetime.timedelta(days=1)
@@ -148,7 +150,7 @@ def get_tickers_krx():
             "csvxls_isNo": "false",
         }
         r = requests.post(url, data=data, headers=headers, timeout=20)
-        print(f"KRX 공식 시도 상태 {r.status_code}")
+        print(f"KRX 공식 시도 상태 {r.status_code} 내용 {r.text[:150]}")
         if r.status_code != 200:
             return []
         j = r.json()
@@ -204,11 +206,46 @@ def get_tickers():
     if len(t4) > 2000:
         print(f"종목목록 가져옴 FDR: {len(t4)}개")
         return t4
+    # 제일 많은 걸로라도 반환 - 882개라도 0보다 낫다
     best = max([t, t2, t3, t4], key=len)
+    print(f"제일 많은 걸로 사용: {len(best)}개")
     return best
 
 def get_kospi200_set():
     s = set()
+    # 방법 1: KRX 공식 KOSPI200 구성종목 - idxCd 1028이 KOSPI200이야
+    try:
+        today = datetime.datetime.now(KST).date()
+        trd = today
+        while trd.weekday() >= 5:
+            trd -= datetime.timedelta(days=1)
+        trd_str = trd.strftime("%Y%m%d")
+        url = "https://data.krx.co.kr/comm/bldAttendant/getJsonData.cmd"
+        headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://data.krx.co.kr/"}
+        for bld, extra in [
+            ("DBMS/MDC/STAT/standard/MDCSTAT00601", {"idxCd": "1028"}),
+            ("DBMS/MDC/STAT/standard/MDCSTAT00601", {"idxCd": "1028", "idxIndMidclssCd": ""}),
+        ]:
+            data = {"bld": bld, "locale": "ko_KR", "trdDd": trd_str, "share": "1", "money": "1", "csvxls_isNo": "false"}
+            data.update(extra)
+            r = requests.post(url, data=data, headers=headers, timeout=15)
+            print(f"KOSPI200 KRX 시도 상태 {r.status_code}")
+            if r.status_code == 200:
+                try:
+                    j = r.json()
+                    out = j.get("output", [])
+                    for it in out:
+                        code = it.get("ISU_CD") or it.get("code")
+                        if code and len(str(code)) == 6:
+                            s.add(str(code).zfill(6))
+                    if len(s) > 100:
+                        print(f"KOSPI200 KRX: {len(s)}개")
+                        return s
+                except:
+                    pass
+    except Exception as e:
+        print(f"KOSPI200 KRX 실패: {e}")
+    # 방법 2: 모바일 네이버
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         for page in [1, 2]:
@@ -226,9 +263,9 @@ def get_kospi200_set():
                     s.add(str(code).zfill(6))
             if len(stocks) < 200:
                 break
-        print(f"KOSPI200: {len(s)}개")
+        print(f"KOSPI200 모바일: {len(s)}개")
     except Exception as e:
-        print(f"KOSPI200 가져오기 실패: {e}")
+        print(f"KOSPI200 모바일 실패: {e}")
     if len(s) == 0 and HAS_FDR:
         try:
             df = fdr.StockListing('KOSPI200')
@@ -237,6 +274,7 @@ def get_kospi200_set():
             print(f"KOSPI200 FDR: {len(s)}개")
         except:
             pass
+    print(f"KOSPI200 최종: {len(s)}개")
     return s
 
 def get_price_df(code):
@@ -284,19 +322,23 @@ def check_patterns(df, code, name, is_kospi200):
     high = float(last["high"])
     low = float(last["low"])
     vol = float(last["volume"]) if not pd.isna(last["volume"]) else 0
-    change_rate = (close - float(prev["close"])) / float(prev["close"]) * 100 if float(prev["close"]) != 0 else 0
+    prev_close = float(prev["close"])
+    change_rate = (close - prev_close) / prev_close * 100 if prev_close != 0 else 0
     avg_vol20 = df["volume"].iloc[-21:-1].mean() if len(df) >= 22 else 0
     vol_ratio = round(vol / avg_vol20, 2) if avg_vol20 and avg_vol20 > 0 else 0
+
+    # P1: 오늘 돌파여야 해. 어제 종가는 박스 안에 있고, 오늘 종가가 박스 위로
     try:
         box = df.iloc[-31:-1]
         box_high = box["high"].max()
         box_low = box["low"].min()
         box_range = (box_high - box_low) / box_low * 100 if box_low else 999
         is_long = (close - open_p) / close * 100 >= 3 and close >= high - (high - low) * 0.2
-        if box_range <= 15 and close > box_high and vol_ratio >= 2 and is_long and change_rate >= 3:
+        if box_range <= 15 and prev_close <= box_high and close > box_high and vol_ratio >= 2 and is_long and change_rate >= 3:
             return {"pattern": "P1", "score": SCORE_MAP["P1"], "reason": f"30일 박스 {box_range:.1f}% 횡보 후 거래량 {vol_ratio}배 장대양봉 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
+    # P2: 재상승이 오늘이어야 해
     try:
         high60 = df["high"].iloc[-61:-21].max() if len(df) >= 61 else None
         if high60:
@@ -304,23 +346,33 @@ def check_patterns(df, code, name, is_kospi200):
             broke = (mid["close"] > high60).any()
             if broke:
                 after_low = df["low"].iloc[-10:].min()
-                if after_low >= high60 * 0.97 and change_rate >= 1 and close > float(prev["close"]) and close > high60:
+                if after_low >= high60 * 0.97 and change_rate >= 1 and close > prev_close and close > high60 and prev_close <= high60 * 1.02:
                     return {"pattern": "P2", "score": SCORE_MAP["P2"], "reason": f"전고점 {int(high60)}원 돌파 후 눌림 지지, 오늘 재상승", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
+    # P3: 쌍바닥 - 두 바닥 사이 10일 이상, 돌파가 오늘이어야 해, 거래량도 필요
     try:
         window = df.iloc[-61:]
-        low1_idx = window["low"].idxmin()
-        after = window.loc[low1_idx+1:]
-        if len(after) >= 10:
-            low2_idx = after["low"].idxmin()
-            low1 = float(window.loc[low1_idx, "low"])
-            low2 = float(after.loc[low2_idx, "low"])
-            mid_high = window.loc[low1_idx:low2_idx, "high"].max() if low2_idx > low1_idx else 0
-            if low2 > low1 * 1.01 and close > mid_high and change_rate >= 1:
-                return {"pattern": "P3", "score": SCORE_MAP["P3"], "reason": f"쌍바닥 형성, 두번째 바닥이 더 높고 중간고점 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
+        # 저점 2개 찾기 - 전체에서 가장 낮은 곳과 그 이후 낮은 곳
+        low1_pos = int(window["low"].idxmin())
+        # low1_pos는 전체 df에서의 위치가 아니라 window에서의 위치라서 다시 계산
+        # window는 df의 마지막 61개, 인덱스는 원래 df 인덱스 그대로
+        window_vals = window["low"].values
+        low1_rel = int(np.argmin(window_vals))
+        if low1_rel < len(window_vals) - 10:
+            after_vals = window_vals[low1_rel+1:]
+            low2_rel = int(np.argmin(after_vals)) + low1_rel + 1
+            # 두 바닥 사이 10일 이상
+            if low2_rel - low1_rel >= 10:
+                low1 = float(window_vals[low1_rel])
+                low2 = float(window_vals[low2_rel])
+                mid_high = float(window["high"].values[low1_rel:low2_rel+1].max())
+                # 돌파가 오늘: 어제 종가는 중간고점 아래, 오늘 종가는 위
+                if low2 > low1 * 1.01 and prev_close <= mid_high and close > mid_high and change_rate >= 2 and vol_ratio >= 1.2:
+                    return {"pattern": "P3", "score": SCORE_MAP["P3"], "reason": f"쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
+    # P4: 오늘 상단 돌파여야 해
     try:
         closes = df["close"]
         ma20 = closes.rolling(20).mean()
@@ -328,8 +380,8 @@ def check_patterns(df, code, name, is_kospi200):
         upper = ma20 + std20 * 2
         band_width = (upper - (ma20 - std20 * 2)) / ma20 * 100
         recent_narrow = (band_width.iloc[-6:-1] < 10).any()
-        if recent_narrow and close > float(upper.iloc[-1]) and close > open_p and close >= high - (high - low) * 0.3:
-            return {"pattern": "P4", "score": SCORE_MAP["P4"], "reason": f"볼린저 밴드 축소 후 상단 돌파, 고가 근처 마감", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
+        if recent_narrow and prev_close <= float(upper.iloc[-1]) and close > float(upper.iloc[-1]) and close > open_p and close >= high - (high - low) * 0.3:
+            return {"pattern": "P4", "score": SCORE_MAP["P4"], "reason": f"볼린저 밴드 축소 후 오늘 상단 돌파, 고가 근처 마감", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
     if is_kospi200:
