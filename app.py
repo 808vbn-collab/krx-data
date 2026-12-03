@@ -11,8 +11,8 @@ st.markdown("""
 .big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:2px 0 0 0 !important; padding:0; }
 .big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
-/* 1번 간격 벌리기: 전체 개수줄 아래 여백 */
-.count-line { font-size:16px; margin:10px 0 22px 0 !important; }
+/* 개수줄 - 첫 카드 사이 간격 더 벌리기 */
+.count-line { font-size:16px; margin:10px 0 34px 0 !important; }
 .date-text { font-size:18px; font-weight:600; white-space:nowrap; margin-top:0 !important; padding-top:0 !important; }
 .footer { text-align:center; color:#888; font-size:13px; margin-top:40px; }
 div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] {
@@ -25,7 +25,7 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
     padding: 14px 14px 12px 14px;
     margin-bottom: 12px;
 }
-/* 2번 간격 좁히기: 이름줄 - 패턴줄 사이 */
+/* 이름줄 - 패턴줄 사이 간격 */
 .card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:6px !important; padding-bottom:0; }
 .card-pattern-row { margin-top:0 !important; margin-bottom:8px !important; line-height:1.7 !important; font-size:15px !important; font-weight:500; }
 .card-reason { margin-bottom:6px !important; line-height:1.6 !important; color:#aaa; font-size:13px; }
