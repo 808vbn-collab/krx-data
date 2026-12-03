@@ -44,10 +44,23 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 16px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 20px 14px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div > div { overflow: visible !important; }
-/* 발굴 카드 안 매매하기 버튼만 높이 지금의 70% (30px -> 21px) */
-div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button {
-    height: 21px !important; min-height: 21px !important; padding: 0 6px !important;
-    font-size: 12px !important; line-height: 1 !important; white-space: nowrap !important;
+/* 매매하기 버튼 높이 지금의 70% (30px -> 21px) - 구/신 버전 버튼 선택자 전부 커버 */
+div[data-testid="stVerticalBlockBorderWrapper"] button,
+div[data-testid="stVerticalBlockBorderWrapper"] div button,
+div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button,
+div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stBaseButton-secondary"],
+div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stBaseButton-primary"],
+div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stBaseButton-secondary"],
+div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stBaseButton-primary"] {
+    height: 21px !important; min-height: 21px !important; max-height: 21px !important;
+    padding-top: 0px !important; padding-bottom: 0px !important; padding-left: 6px !important; padding-right: 6px !important;
+    font-size: 12px !important; line-height: 21px !important; white-space: nowrap !important;
+    box-sizing: border-box !important; margin: 0 !important;
+}
+div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"],
+div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContainer"] {
+    height: 21px !important; min-height: 21px !important; max-height: 21px !important;
+    margin: 0 !important; padding: 0 !important;
 }
 .small-record-btn button {
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
@@ -504,5 +517,16 @@ else:
     st.write("- **패턴3 · 쌍바닥 형성 후 상승**: 두 번 찍고 두번째가 더 높을 때, 오늘 돌파")
     st.write("- **패턴4 · 볼린저 스퀴즈**: 밴드가 좁아졌다가 오늘 위로 뚫을 때")
     st.write("- **패턴5 · 엔벨로프 하단 반등**: KOSPI200만, 엔벨로프 하단에서 반전 양봉")
+
+# 맨 아래에도 한 번 더 주입 - 스트림릿 기본 CSS가 나중에 덮는 경우 대비
+st.markdown("""
+<style>
+div[data-testid="stVerticalBlockBorderWrapper"] button {
+    height: 21px !important; min-height: 21px !important; max-height: 21px !important;
+    padding-top: 0px !important; padding-bottom: 0px !important;
+    font-size: 12px !important; line-height: 21px !important;
+}
+</style>
+""", unsafe_allow_html=True)
 
 st.markdown('<div class="footer">Stock Screener © 2026 Daehyung. All rights reserved.</div>', unsafe_allow_html=True)
