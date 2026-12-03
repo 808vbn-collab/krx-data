@@ -1,6 +1,6 @@
 {
   "date": "2026-12-03",
-  "count": 8,
+  "count": 12,
   "stocks": [
     {
       "pattern": "P2",
@@ -59,13 +59,13 @@
       "score": 74,
       "reason": "쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파",
       "change_rate": 22.03,
-      "vol_ratio": 26.62,
+      "vol_ratio": 26.65,
       "close": 11910,
       "code": "006345",
       "name": "DaewonCbl(1P)",
       "pattern_name": "쌍바닥 형성 후 상승",
       "is_kospi200": false,
-      "volume_ratio": 26.62
+      "volume_ratio": 26.65
     },
     {
       "pattern": "P3",
@@ -105,6 +105,58 @@
       "pattern_name": "횡보 후 장대양봉",
       "is_kospi200": false,
       "volume_ratio": 2.61
+    },
+    {
+      "pattern": "P5",
+      "score": 70,
+      "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
+      "change_rate": 3.53,
+      "vol_ratio": 0.55,
+      "close": 19960,
+      "code": "000240",
+      "name": "HANKOOK & COMPANY",
+      "pattern_name": "엔벨로프 하단 반등",
+      "is_kospi200": true,
+      "volume_ratio": 0.55
+    },
+    {
+      "pattern": "P5",
+      "score": 70,
+      "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
+      "change_rate": 2.6,
+      "vol_ratio": 1.09,
+      "close": 71100,
+      "code": "017670",
+      "name": "SKTelecom",
+      "pattern_name": "엔벨로프 하단 반등",
+      "is_kospi200": true,
+      "volume_ratio": 1.09
+    },
+    {
+      "pattern": "P5",
+      "score": 70,
+      "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
+      "change_rate": 12.12,
+      "vol_ratio": 1.29,
+      "close": 46250,
+      "code": "112610",
+      "name": "CSWIND",
+      "pattern_name": "엔벨로프 하단 반등",
+      "is_kospi200": true,
+      "volume_ratio": 1.29
+    },
+    {
+      "pattern": "P5",
+      "score": 70,
+      "reason": "KOSPI200, 엔벨로프 하단 터치 후 반전 양봉, RSI 과매도",
+      "change_rate": 5.13,
+      "vol_ratio": 1.62,
+      "close": 48200,
+      "code": "375500",
+      "name": "DL E&C",
+      "pattern_name": "엔벨로프 하단 반등",
+      "is_kospi200": true,
+      "volume_ratio": 1.62
     }
   ]
 }
