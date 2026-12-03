@@ -1,5 +1,5 @@
 import streamlit as st
-import json, os, datetime
+import json, os, datetime, requests
 import pandas as pd
 
 st.set_page_config(page_title="KRX 종목발굴", layout="wide")
@@ -26,8 +26,8 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
 }
 .card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:6px !important; padding-bottom:0; }
 .card-pattern-row { margin-top:0 !important; margin-bottom:8px !important; line-height:1.7 !important; font-size:15px !important; font-weight:500; }
-.card-reason { margin-bottom:6px !important; line-height:1.6 !important; color:#aaa; font-size:13px; }
-.card-meta { line-height:1.6 !important; color:#888; font-size:13px; }
+.card-reason { margin-bottom:10px !important; line-height:1.6 !important; color:#aaa; font-size:13px; }
+.card-meta { margin-top:2px !important; line-height:1.6 !important; color:#888; font-size:13px; }
 div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
 div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !important; }
 hr { margin: 2px 0 !important; }
@@ -56,6 +56,8 @@ div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] butt
 div[data-testid="stFileUploader"] { width: 100% !important; }
 div[data-testid="stFileUploader"] label { display: none !important; }
 div[data-testid="stFileUploader"] small { display: none !important; }
+div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
+div[data-testid="stFileUploader"] > div > div:last-child { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
 div[data-testid="stFileUploader"] section {
     background: #262730 !important;
     border: 1px solid #555 !important;
@@ -138,6 +140,19 @@ def parse_name_code(text):
         return name, code
     return text, ""
 
+# 오늘 종가 가져오기 - 발굴 결과에 있으면 그거, 없으면 네이버 실시간 시세
+@st.cache_data(ttl=600, show_spinner=False)
+def fetch_today_price(code):
+    try:
+        r = requests.get(f"https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:{code}", headers={"User-Agent":"Mozilla/5.0"}, timeout=4)
+        d = r.json().get("datas", [])
+        if d:
+            nv = d[0].get("nv", 0) or 0
+            return int(nv)
+    except:
+        return 0
+    return 0
+
 result = load_json("result.json")
 hist = load_json("discovery_history.json") or []
 details = load_json("discovery_details.json") or []
@@ -212,23 +227,26 @@ def journal_dialog():
     with sc:
         st.number_input("패턴점수", min_value=0, max_value=100, key="j_score", disabled=True)
 
+    # 매수: 매수가 x 매수수량 = 매수금액 자동입력
     bc1, bc2, bc3 = st.columns(3, gap="small")
     with bc1:
         buy_price = st.number_input("매수가", min_value=0, value=0, key="buy_price")
     with bc2:
         buy_qty = st.number_input("매수수량", min_value=0, value=0, key="buy_qty")
     with bc3:
-        buy_amount = buy_price * buy_qty
-        st.number_input("매수금액", min_value=0, value=buy_amount, key="buy_amount_show", disabled=True)
+        buy_amount = int(buy_price) * int(buy_qty)
+        # key를 가격+수량으로 바꿔서 입력할 때마다 새로 그려지게 함 -> 예전 값에 안 묶임
+        st.text_input("매수금액", value=f"{buy_amount:,}", key=f"buy_amt_{buy_price}_{buy_qty}", disabled=True)
 
+    # 매도: 매도가 x 매도수량 = 매도금액 자동입력
     sc1, sc2, sc3 = st.columns(3, gap="small")
     with sc1:
         sell_price = st.number_input("매도가", min_value=0, value=0, key="sell_price")
     with sc2:
         sell_qty = st.number_input("매도수량", min_value=0, value=0, key="sell_qty")
     with sc3:
-        sell_amount = sell_price * sell_qty
-        st.number_input("매도금액", min_value=0, value=sell_amount, key="sell_amount_show", disabled=True)
+        sell_amount = int(sell_price) * int(sell_qty)
+        st.text_input("매도금액", value=f"{sell_amount:,}", key=f"sell_amt_{sell_price}_{sell_qty}", disabled=True)
 
     j_memo = st.text_input("메모", key="j_memo", placeholder="직접 입력")
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
@@ -353,7 +371,7 @@ if st.session_state.menu == "발굴":
                             st.markdown(f'<div class="card-reason">{s.get("reason","")}</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
 
-# ============ 2. 매매일지 - 하나로 합침, 오른쪽 패널만 전체 너비 ============
+# ============ 2. 매매일지 - 보유중도 오늘 종가로 자동계산 ============
 elif st.session_state.menu == "매매일지":
     up_col, down_col = st.columns(2, gap="small")
     with up_col:
@@ -405,15 +423,40 @@ elif st.session_state.menu == "매매일지":
     for code, g in groups.items():
         avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
         remain = g["buy_qty"] - g["sell_qty"]
+        # 실현 손익 (이미 판 부분)
+        realized = 0
         if g["sell_qty"] > 0:
             cost_sold = avg_buy * g["sell_qty"]
-            profit = g["sell_amount"] - cost_sold
-            rate = (profit / cost_sold * 100) if cost_sold > 0 else 0
-            rate_str = f"{rate:.1f}%"
-            profit_str = f"{int(profit):,}원"
+            realized = g["sell_amount"] - cost_sold
+        # 보유중이면 오늘 종가로 평가손익 자동계산
+        if remain > 0:
+            cur_price = 0
+            # 1) 오늘 발굴 결과에 있으면 그 종가
+            if result and result.get("stocks"):
+                for s in result["stocks"]:
+                    if s["code"] == code:
+                        cur_price = s.get("close", 0)
+                        break
+            # 2) 없으면 네이버 실시간 시세
+            if not cur_price:
+                cur_price = fetch_today_price(code)
+            if cur_price > 0 and avg_buy > 0:
+                unrealized = (cur_price - avg_buy) * remain
+                total_profit = realized + unrealized
+                rate = (total_profit / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
+                rate_str = f"{rate:.1f}%"
+                profit_str = f"{int(total_profit):,}원"
+            else:
+                # 시세 못 가져오면 실현분만
+                rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
+                rate_str = f"{rate:.1f}%"
+                profit_str = f"{int(realized):,}원"
         else:
-            rate_str = "보유중"
-            profit_str = "0원"
+            # 전부 매도 완료 = 실현 손익만
+            rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
+            rate_str = f"{rate:.1f}%"
+            profit_str = f"{int(realized):,}원"
+
         r_cols = st.columns([1.1, 1.2, 0.7, 0.7, 1.0, 0.8, 1.0, 1.0, 0.6], gap="small")
         with r_cols[0]:
             st.write(g["date"])
@@ -438,7 +481,7 @@ elif st.session_state.menu == "매매일지":
                 st.rerun()
         st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
 
-    st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 분할 매수/매도는 같은 종목으로 자동 합쳐져요. 매도전엔 보유중, 매도후엔 최종 수익률/수익금으로 자동계산돼요. 입력은 상단 매매일지 버튼을 눌러 팝업에서 해요.")
+    st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 보유중 종목은 오늘 종가 기준으로 수익금/수익율이 자동계산돼요. 분할 매수/매도는 같은 종목으로 자동 합쳐져요.")
 
 # ============ 3. 패턴성과 ============
 elif st.session_state.menu == "성과":
