@@ -21,9 +21,14 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
     background: transparent !important;
     border: 1px solid #3a3a3a;
     border-radius: 12px;
-    padding: 14px;
+    padding: 14px 14px 12px 14px;
     margin-bottom: 12px;
 }
+/* 카드 안 간격 - 겹침 방지 */
+.card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:14px !important; padding-bottom:2px; }
+.card-pattern-row { margin-top:0 !important; margin-bottom:8px !important; line-height:1.7 !important; font-size:15px !important; font-weight:500; }
+.card-reason { margin-bottom:6px !important; line-height:1.6 !important; color:#aaa; font-size:13px; }
+.card-meta { line-height:1.6 !important; color:#888; font-size:13px; }
 /* 카드 사이 열간격 최대한 좁히기 */
 div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
 div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !important; }
@@ -183,18 +188,16 @@ if st.session_state.menu == "발굴":
                     s = stocks[idx]
                     with cols[j]:
                         mark = " · KOSPI200" if s.get("is_kospi200") else ""
-                        st.markdown(f'<div class="stock-card">', unsafe_allow_html=True)
                         st.markdown(
-                            f'<div style="display:flex; align-items:center; flex-wrap:nowrap;">'
-                            f'<span style="font-weight:700; white-space:nowrap;">{s["name"]} ({s["code"]}){mark}</span>'
-                            f'<a href="https://finance.naver.com/item/main.naver?code={s["code"]}" target="_blank" class="naver-inline">NAVER</a>'
+                            f'<div class="stock-card">'
+                            f'<div class="card-name-row"><span style="font-weight:700; white-space:nowrap;">{s["name"]} ({s["code"]}){mark}</span>'
+                            f'<a href="https://finance.naver.com/item/main.naver?code={s["code"]}" target="_blank" class="naver-inline">NAVER</a></div>'
+                            f'<div class="card-pattern-row">{s["pattern"]} · {s.get("pattern_name","")} · {s["score"]}점</div>'
+                            f'<div class="card-reason">{s.get("reason","")}</div>'
+                            f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>'
                             f'</div>',
                             unsafe_allow_html=True
                         )
-                        st.write(f"{s['pattern']} · {s.get('pattern_name','')} · {s['score']}점")
-                        st.caption(f"{s.get('reason','')}")
-                        st.caption(f"종가 {s.get('close',0)}원  |  등락률 {s.get('change_rate',0)}%  |  거래량 {s.get('volume_ratio',0)}배")
-                        st.markdown('</div>', unsafe_allow_html=True)
 
 # ============ 2. 매매일지 ============
 elif st.session_state.menu == "매매일지":
