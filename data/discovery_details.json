@@ -1,52 +1,10 @@
 [
   {
     "date": "2026-12-03",
-    "code": "000180",
-    "name": "SCEHoldings",
+    "code": "067280",
+    "name": "Multicampus",
     "pattern": "P2",
     "score": 78
-  },
-  {
-    "date": "2026-12-03",
-    "code": "004545",
-    "name": "KleanNara(1P)",
-    "pattern": "P2",
-    "score": 78
-  },
-  {
-    "date": "2026-12-03",
-    "code": "009160",
-    "name": "SIMPAC",
-    "pattern": "P2",
-    "score": 78
-  },
-  {
-    "date": "2026-12-03",
-    "code": "012750",
-    "name": "S-1",
-    "pattern": "P2",
-    "score": 78
-  },
-  {
-    "date": "2026-12-03",
-    "code": "051630",
-    "name": "ChinYangChem",
-    "pattern": "P2",
-    "score": 78
-  },
-  {
-    "date": "2026-12-03",
-    "code": "298690",
-    "name": "AirBusan",
-    "pattern": "P2",
-    "score": 78
-  },
-  {
-    "date": "2026-12-03",
-    "code": "000640",
-    "name": "Dong-A Pharmaceutical",
-    "pattern": "P4",
-    "score": 76
   },
   {
     "date": "2026-12-03",
@@ -92,15 +50,15 @@
   },
   {
     "date": "2026-12-03",
-    "code": "007700",
-    "name": "F&F Holdings",
+    "code": "008260",
+    "name": "NI STEEL",
     "pattern": "P4",
     "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "008260",
-    "name": "NI STEEL",
+    "code": "007700",
+    "name": "F&F Holdings",
     "pattern": "P4",
     "score": 76
   },
@@ -120,6 +78,13 @@
   },
   {
     "date": "2026-12-03",
+    "code": "032560",
+    "name": "HwangKum S&T",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
     "code": "031820",
     "name": "ITCENCTS",
     "pattern": "P4",
@@ -127,8 +92,8 @@
   },
   {
     "date": "2026-12-03",
-    "code": "032560",
-    "name": "HwangKum S&T",
+    "code": "100090",
+    "name": "SKoceanplant",
     "pattern": "P4",
     "score": 76
   },
@@ -162,80 +127,157 @@
   },
   {
     "date": "2026-12-03",
-    "code": "000040",
-    "name": "DYNAMEC",
-    "pattern": "P3",
-    "score": 74
+    "code": "007370",
+    "name": "JINYANGPHARM",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "000500",
-    "name": "GAONCABLE",
-    "pattern": "P3",
-    "score": 74
+    "code": "007720",
+    "name": "SONO SQUARE",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "001270",
-    "name": "BookookSecu",
-    "pattern": "P3",
-    "score": 74
+    "code": "012790",
+    "name": "Shinil Pharm",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "001430",
-    "name": "SBHC",
-    "pattern": "P3",
-    "score": 74
+    "code": "014570",
+    "name": "KOREAN DRUG",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "002795",
-    "name": "AMOREPACIFIC Holdings(1P)",
-    "pattern": "P3",
-    "score": 74
+    "code": "033200",
+    "name": "MOATECH",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "002840",
-    "name": "MiwonComcl",
-    "pattern": "P3",
-    "score": 74
+    "code": "052600",
+    "name": "HANNET",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "002990",
-    "name": "KUMHOE&C",
-    "pattern": "P3",
-    "score": 74
+    "code": "053260",
+    "name": "KEUM KANG",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "002995",
-    "name": "KUMHOE&C(1P)",
-    "pattern": "P3",
-    "score": 74
+    "code": "054050",
+    "name": "NH NONGWOOBIO",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "003570",
-    "name": "SNT DYNAMICS",
-    "pattern": "P3",
-    "score": 74
+    "code": "054930",
+    "name": "Yooshin",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "004170",
-    "name": "Shinsegae",
-    "pattern": "P3",
-    "score": 74
+    "code": "065690",
+    "name": "PAKERS",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
-    "code": "006120",
-    "name": "SK Discovery",
-    "pattern": "P3",
-    "score": 74
+    "code": "065950",
+    "name": "Welcron",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "089600",
+    "name": "kt nasmedia",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "145170",
+    "name": "Nobland",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "189690",
+    "name": "FORCS",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "234100",
+    "name": "Sewon",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "237820",
+    "name": "PlayD",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "339950",
+    "name": "IBKIMYOUNG",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "413640",
+    "name": "MTX",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "417860",
+    "name": "OBZEN",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "435570",
+    "name": "ERCOHS",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "459100",
+    "name": "WITS",
+    "pattern": "P4",
+    "score": 76
+  },
+  {
+    "date": "2026-12-03",
+    "code": "476040",
+    "name": "ORGANOIDSCIENCES",
+    "pattern": "P4",
+    "score": 76
   },
   {
     "date": "2026-12-03",
@@ -246,260 +288,8 @@
   },
   {
     "date": "2026-12-03",
-    "code": "007340",
-    "name": "DN AUTOMOTIVE",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "009470",
-    "name": "SamwhaElec",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "011700",
-    "name": "HanshinMach",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "012030",
-    "name": "DB",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "013580",
-    "name": "KyeryongConst",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "015860",
-    "name": "ILJINHOLDINGS",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "016590",
-    "name": "ShindaeyangPapr",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "020120",
-    "name": "KidariStudio",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "022100",
-    "name": "POSCO DX",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "024720",
-    "name": "KOLMAR HOLDINGS",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "028050",
-    "name": "SamsungE&A",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "029460",
-    "name": "KC",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "030720",
-    "name": "DongwonFish",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "035510",
-    "name": "SHINSEGAE I&C",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "037270",
-    "name": "YGP",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "039490",
-    "name": "KIWOOM",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "058860",
-    "name": "KTis",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "064960",
-    "name": "SNT MOTIV",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "071050",
-    "name": "KIH",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "079550",
-    "name": "LIG Defense&Aerospace",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "091810",
-    "name": "Trinity Airways",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "090460",
-    "name": "BH",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "100090",
-    "name": "SKoceanplant",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "100840",
-    "name": "SNTEnergy",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "192080",
-    "name": "DoubleUGames",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "195870",
-    "name": "HAESUNG DS",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "194370",
-    "name": "JS CORP",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "226320",
-    "name": "ITSHANBUL",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "267260",
-    "name": "HD HYUNDAI ELECTRIC",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "244920",
-    "name": "A Plus Asset",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "271560",
-    "name": "ORION",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "298040",
-    "name": "HYOSUNG HEAVY",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "307950",
-    "name": "HyundaiAutoever",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "316140",
-    "name": "WooriFinancialGroup",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "377300",
-    "name": "kakaopay",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "404990",
-    "name": "SHSBREIT",
-    "pattern": "P3",
-    "score": 74
-  },
-  {
-    "date": "2026-12-03",
-    "code": "457190",
-    "name": "ISUSPECIALTYCHEMICAL",
+    "code": "086670",
+    "name": "BMT",
     "pattern": "P3",
     "score": 74
   },
@@ -507,6 +297,13 @@
     "date": "2026-12-03",
     "code": "016090",
     "name": "Daehyun",
+    "pattern": "P1",
+    "score": 72
+  },
+  {
+    "date": "2026-12-03",
+    "code": "042500",
+    "name": "RingNet",
     "pattern": "P1",
     "score": 72
   }
