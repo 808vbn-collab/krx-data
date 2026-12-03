@@ -26,8 +26,8 @@ div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="
 }
 .card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:10px !important; padding-bottom:0; }
 .card-pattern-row { margin-top:0 !important; margin-bottom:14px !important; line-height:1.7 !important; font-size:15px !important; font-weight:500; }
-.card-reason { margin-top:2px !important; margin-bottom:14px !important; line-height:1.6 !important; color:#d0d0d0; font-size:13px; }
-.card-meta { margin-top:4px !important; margin-bottom:6px !important; padding-bottom:6px !important; line-height:1.7 !important; color:#ffffff !important; font-size:14px !important; font-weight:600 !important; overflow: visible !important; }
+.card-reason { margin-top:2px !important; margin-bottom:14px !important; line-height:1.6 !important; color:#d0d0d0; font-size:13px; font-weight:400; }
+.card-meta { margin-top:4px !important; margin-bottom:6px !important; padding-bottom:6px !important; line-height:1.6 !important; color:#d0d0d0 !important; font-size:13px !important; font-weight:400 !important; overflow: visible !important; }
 div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
 div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !important; }
 hr { margin: 2px 0 !important; }
