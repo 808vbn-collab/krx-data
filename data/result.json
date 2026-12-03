@@ -18,15 +18,15 @@
     {
       "pattern": "P4",
       "score": 76,
-      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 3.06배",
+      "reason": "볼린저 밴드 축소 후 오늘 상단 돌파, 거래량 2.97배",
       "change_rate": 6.93,
-      "vol_ratio": 3.06,
+      "vol_ratio": 2.97,
       "close": 2130,
       "code": "065690",
       "name": "PAKERS",
       "pattern_name": "볼린저 스퀴즈",
       "is_kospi200": false,
-      "volume_ratio": 3.06
+      "volume_ratio": 2.97
     },
     {
       "pattern": "P4",
@@ -96,15 +96,15 @@
     {
       "pattern": "P1",
       "score": 72,
-      "reason": "30일 박스 12.6% 횡보 후 거래량 2.59배 장대양봉 돌파",
+      "reason": "30일 박스 12.6% 횡보 후 거래량 2.61배 장대양봉 돌파",
       "change_rate": 6.73,
-      "vol_ratio": 2.59,
+      "vol_ratio": 2.61,
       "close": 4680,
       "code": "042500",
       "name": "RingNet",
       "pattern_name": "횡보 후 장대양봉",
       "is_kospi200": false,
-      "volume_ratio": 2.59
+      "volume_ratio": 2.61
     }
   ]
 }
