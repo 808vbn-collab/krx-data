@@ -1,5 +1,5 @@
 import streamlit as st
-import json, os, datetime, requests
+import json, os, datetime, requests, base64
 import pandas as pd
 
 st.set_page_config(page_title="KRX 종목발굴", layout="wide")
@@ -110,6 +110,53 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 JOURNAL_PATH = os.path.join(DATA_DIR, "journal.json")
 
+# --- 깃허브 저장 설정 ---
+GITHUB_OWNER = "808vbn-collab"
+GITHUB_REPO = "krx-data"
+GITHUB_BRANCH = "main"
+GITHUB_JOURNAL_PATH = "data/journal.json"
+
+def get_github_token():
+    try:
+        t = st.secrets.get("GITHUB_TOKEN", "")
+        if t:
+            return t
+    except:
+        pass
+    return os.environ.get("GITHUB_TOKEN", "")
+
+def save_journal_to_github(journal):
+    token = get_github_token()
+    if not token:
+        return False, "토큰 없음"
+    if GITHUB_OWNER.startswith("여기에"):
+        return False, "깃허브 아이디, 저장소 이름 안 바뀜"
+    try:
+        url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{GITHUB_JOURNAL_PATH}"
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+        sha = None
+        r = requests.get(url, headers=headers, params={"ref": GITHUB_BRANCH}, timeout=10)
+        if r.status_code == 200:
+            sha = r.json().get("sha")
+        content = json.dumps(journal, ensure_ascii=False, indent=2)
+        b64 = base64.b64encode(content.encode("utf-8")).decode("utf-8")
+        payload = {"message": "매매일지 저장", "content": b64, "branch": GITHUB_BRANCH}
+        if sha:
+            payload["sha"] = sha
+        for attempt in range(3):
+            r2 = requests.put(url, headers=headers, json=payload, timeout=15)
+            if r2.status_code in (200, 201):
+                return True, "성공"
+            if r2.status_code == 409:
+                r3 = requests.get(url, headers=headers, params={"ref": GITHUB_BRANCH}, timeout=10)
+                if r3.status_code == 200:
+                    payload["sha"] = r3.json().get("sha")
+                    continue
+            return False, f"깃허브 저장 실패 {r2.status_code}"
+        return False, "재시도 실패"
+    except Exception as e:
+        return False, str(e)
+
 def load_json(name):
     p = os.path.join(DATA_DIR, name)
     if os.path.exists(p):
@@ -153,9 +200,6 @@ def load_readme_section4():
     return None
 
 def load_journal():
-    # 일지는 data/journal.json 파일에 저장돼. 깃허브 패턴 작업은 이 파일을 안 건드려.
-    # 새로고침해도 이 파일에서 다시 불러오니까 안 사라져.
-    # 단, 스트림릿을 새로 배포하면 서버 파일이 초기화될 수 있으니, 백업 다운로드로 꼭 받아둬.
     if os.path.exists(JOURNAL_PATH):
         try:
             with open(JOURNAL_PATH, encoding="utf-8") as f:
@@ -178,6 +222,10 @@ def save_journal(journal):
             json.dump(journal, f, ensure_ascii=False, indent=2)
     except Exception as e:
         print(f"journal 저장 실패: {e}")
+    ok, msg = save_journal_to_github(journal)
+    if not ok:
+        print(f"깃허브 저장 실패: {msg}")
+    return ok
 
 def parse_name_code(text):
     text = (text or "").strip()
@@ -326,7 +374,9 @@ def journal_dialog():
                     "memo": j_memo,
                 }
                 st.session_state.journal.append(new_entry)
-                save_journal(st.session_state.journal)
+                ok = save_journal(st.session_state.journal)
+                if not ok:
+                    st.warning("로컬에는 저장됐는데, 깃허브 저장은 실패했어. 토큰이랑 아이디, 저장소 이름 확인해봐.")
                 st.session_state.clear_after_add = True
                 st.session_state.menu = "매매일지"
                 st.rerun()
@@ -424,6 +474,11 @@ if st.session_state.menu == "발굴":
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
 
 elif st.session_state.menu == "매매일지":
+    token_ok = bool(get_github_token()) and not GITHUB_OWNER.startswith("여기에")
+    if token_ok:
+        st.caption("깃허브 저장 연결됨. 기록하면 깃허브에도 같이 저장돼.")
+    else:
+        st.caption("깃허브 저장 안 연결됨. 로컬에만 저장돼. 토큰이랑 아이디, 저장소 이름 확인해봐.")
     up_col, down_col = st.columns(2, gap="small")
     with up_col:
         up = st.file_uploader("매매일지 업로드", type=["json"], key="journal_upload", label_visibility="collapsed")
