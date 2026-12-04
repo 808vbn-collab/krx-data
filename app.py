@@ -121,7 +121,6 @@ def load_json(name):
     return None
 
 def load_readme_section4():
-    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기 - 내 규칙 fallback 없음
     for fname in ["README.md", "readme.md"]:
         p = os.path.join(BASE, fname)
         if os.path.exists(p):
@@ -138,7 +137,6 @@ def load_readme_section4():
                     if pos != -1:
                         end = min(end, pos)
                 sec = rest[:end].strip()
-                # 삭제할 문구 - README에 있어도 화면에 안 뜨게
                 for bad in [
                     "패턴기준 버튼 안에 있는 패턴 1~5 내용. 이게 제일 중요해. 이건 네 규칙이니까.",
                     "이게 제일 중요해.",
@@ -648,30 +646,32 @@ elif st.session_state.menu == "성과":
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 else:
-    # 패턴기준 - 제목 줄바꿈 방지 + 제목 옆 5칸에 자세히 보기 버튼
-    # t1을 1.4로 넓히고 white-space:nowrap으로 패턴기준이 한 줄에 나오게 함
-    t1, t2, t3 = st.columns([1.4, 1.1, 5.5], vertical_alignment="center", gap="medium")
+    # 패턴기준 - 윗줄 아랫줄 간격 32px로 조금 더 벌림
+    t1, t2, t3 = st.columns([1.4, 1.8, 4.8], vertical_alignment="center", gap="medium")
     with t1:
         st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴기준</h3>', unsafe_allow_html=True)
     with t2:
-        btn_label = "접기" if st.session_state.show_pattern_detail else "자세히 보기"
+        btn_label = "자세히 보기 접기" if st.session_state.show_pattern_detail else "자세히 보기"
         if st.button(btn_label, key="btn_pattern_detail"):
             st.session_state.show_pattern_detail = not st.session_state.show_pattern_detail
             st.rerun()
     with t3:
         st.markdown("")
-    st.write("**공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.**")
-    st.write("- **패턴1 · 횡보 후 장대양봉**: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파")
-    st.write("- **패턴2 · 전고점 돌파 후 N자형 상승**: 전고점 뚫고 눌렸다가 다시 올라갈 때")
-    st.write("- **패턴3 · 쌍바닥 형성 후 상승**: 두 번 찍고 두번째가 더 높을 때, 오늘 돌파")
-    st.write("- **패턴4 · 볼린저 스퀴즈**: 밴드가 좁아졌다가 오늘 위로 뚫을 때")
-    st.write("- **패턴5 · 엔벨로프 하단 반등**: KOSPI200만, 엔벨로프 하단에서 반전 양봉")
+    # 윗줄(패턴기준) - 아랫줄(공통 규칙) 사이 간격: 24px -> 32px로 조금만 늘림
+    st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:16px; line-height:1.6;'><b>공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.</b></div>", unsafe_allow_html=True)
+    # 공통 규칙 - 패턴1 사이 간격은 그대로 24px
+    st.markdown("<div style='height:24px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴1 · 횡보 후 장대양봉</b>: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴2 · 전고점 돌파 후 N자형 상승</b>: 전고점 뚫고 눌렸다가 다시 올라갈 때</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴3 · 쌍바닥 형성 후 상승</b>: 두 번 찍고 두번째가 더 높을 때, 오늘 돌파</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴4 · 볼린저 스퀴즈</b>: 밴드가 좁아졌다가 오늘 위로 뚫을 때</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴5 · 엔벨로프 하단 반등</b>: KOSPI200만, 엔벨로프 하단에서 반전 양봉</div>", unsafe_allow_html=True)
     if st.session_state.show_pattern_detail:
         st.divider()
         readme_sec = load_readme_section4()
         if readme_sec:
             st.markdown(readme_sec)
-        # fallback 없음 - 내 규칙으로 만든 패턴 1~5 상세는 삭제됨
 
 st.markdown("""
 <style>
