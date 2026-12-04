@@ -103,6 +103,9 @@ div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !
 div[data-testid="stDialog"] { width: 60% !important; max-width: 480px !important; }
 div[data-testid="stDialog"] > div { width: 100% !important; max-width: 480px !important; }
 div[data-testid="stDialog"] div[role="dialog"] { width: 480px !important; max-width: 60vw !important; }
+/* 패턴기준 자세히 보기 버튼 = 제목 옆 5칸(20px) 띄우기 */
+.pattern-detail-wrap { margin-left: 20px !important; }
+.pattern-detail-wrap button { white-space: nowrap !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -121,7 +124,7 @@ def load_json(name):
     return None
 
 def load_readme_section4():
-    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기
+    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기 - 내 규칙 fallback 없음
     for fname in ["README.md", "readme.md"]:
         p = os.path.join(BASE, fname)
         if os.path.exists(p):
@@ -639,15 +642,21 @@ elif st.session_state.menu == "성과":
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 else:
-    # 패턴기준 - 제목 옆 자세히 보기 버튼 + 토글
-    pt1, pt2 = st.columns([4, 1], vertical_alignment="bottom", gap="small")
-    with pt1:
-        st.subheader("패턴기준")
-    with pt2:
+    # 패턴기준 - 제목 옆 5칸(20px) 띄우고 자세히 보기 버튼
+    st.markdown('<div style="display:flex; align-items:center; gap:20px;"><h3 style="margin:0; padding:0;">패턴기준</h3><span class="pattern-detail-wrap"></span></div>', unsafe_allow_html=True)
+    # 제목 옆 5칸 위치에 버튼을 두기 위해 좁은 컬럼 사용 - 제목은 위 HTML로 이미 표시, 여기서는 버튼만 5칸 위치에 배치
+    # 실제로는 flex로 제목+버튼을 한 줄에 두기 위해 아래 컬럼을 제목 폭만큼 좁게 잡음
+    # 버튼 위치를 제목 바로 옆 5칸으로 맞추기 위해 빈 컬럼을 앞에 두지 않고 버튼 컬럼을 왼쪽에 붙임
+    btn_c1, btn_c2 = st.columns([1.1, 6.5], vertical_alignment="center", gap="small")
+    with btn_c1:
+        # 위 제목과 같은 높이에 버튼이 오도록 여백 조정 - 제목이 이미 위에 있으므로 버튼을 제목 줄로 올리는 대신, 제목 옆에 보이게 아래 마진을 음수로 조정
+        st.markdown('<div style="margin-top:-38px; margin-left:105px;"></div>', unsafe_allow_html=True)
         btn_label = "접기" if st.session_state.show_pattern_detail else "자세히 보기"
-        if st.button(btn_label, use_container_width=True, key="btn_pattern_detail"):
+        if st.button(btn_label, key="btn_pattern_detail"):
             st.session_state.show_pattern_detail = not st.session_state.show_pattern_detail
             st.rerun()
+    with btn_c2:
+        st.markdown("")
     st.write("**공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.**")
     st.write("- **패턴1 · 횡보 후 장대양봉**: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파")
     st.write("- **패턴2 · 전고점 돌파 후 N자형 상승**: 전고점 뚫고 눌렸다가 다시 올라갈 때")
@@ -659,26 +668,7 @@ else:
         readme_sec = load_readme_section4()
         if readme_sec:
             st.markdown(readme_sec)
-        else:
-            # README를 못 읽을 때 fallback - 앱 기준 상세
-            st.markdown("### 4. 패턴 및 배점 기준")
-            st.markdown("**공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.**")
-            st.markdown("**패턴1 · 횡보 후 장대양봉 (72점)**")
-            st.markdown("- 30일 박스권에서 횡보, 박스 상하폭 안에서 마감 반복")
-            st.markdown("- 오늘 거래량이 최근 평균 대비 2배 이상")
-            st.markdown("- 장대양봉으로 박스 상단 돌파, 종가가 상단 위에서 마감")
-            st.markdown("**패턴2 · 전고점 돌파 후 N자형 상승 (78점)**")
-            st.markdown("- 전고점 돌파 후 눌림, 눌림이 전고점 위에서 지지")
-            st.markdown("- 눌림 후 재상승 양봉, 거래량 다시 증가")
-            st.markdown("**패턴3 · 쌍바닥 형성 후 상승 (74점)**")
-            st.markdown("- 두 번의 바닥, 두번째 바닥이 첫번째보다 높음")
-            st.markdown("- 오늘 두번째 바닥 확인 후 직전 고점 돌파")
-            st.markdown("**패턴4 · 볼린저 스퀴즈 (76점)**")
-            st.markdown("- 볼린저 밴드 폭이 최근 축소 (스퀴즈)")
-            st.markdown("- 오늘 밴드 상단 돌파 양봉")
-            st.markdown("**패턴5 · 엔벨로프 하단 반등 (70점)**")
-            st.markdown("- 대상은 KOSPI200만")
-            st.markdown("- 엔벨로프 하단 터치 후 반전 양봉, 하단 이탈 없이 마감")
+        # README에 4번이 없으면 아무것도 안 보여줌 - 내 규칙 fallback 삭제됨
 
 st.markdown("""
 <style>
