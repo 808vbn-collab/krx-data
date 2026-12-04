@@ -103,9 +103,6 @@ div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !
 div[data-testid="stDialog"] { width: 60% !important; max-width: 480px !important; }
 div[data-testid="stDialog"] > div { width: 100% !important; max-width: 480px !important; }
 div[data-testid="stDialog"] div[role="dialog"] { width: 480px !important; max-width: 60vw !important; }
-/* 패턴기준 자세히 보기 버튼 = 제목 옆 5칸(20px) 띄우기 */
-.pattern-detail-wrap { margin-left: 20px !important; }
-.pattern-detail-wrap button { white-space: nowrap !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -124,7 +121,8 @@ def load_json(name):
     return None
 
 def load_readme_section4():
-    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기 - 내 규칙 fallback 없음
+    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기
+    # 내 규칙 fallback 없음 - 아래 문구는 화면에서 지우려고 적어둔 필터야
     for fname in ["README.md", "readme.md"]:
         p = os.path.join(BASE, fname)
         if os.path.exists(p):
@@ -140,7 +138,16 @@ def load_readme_section4():
                     pos = rest.find(marker, 10)
                     if pos != -1:
                         end = min(end, pos)
-                return rest[:end].strip()
+                sec = rest[:end].strip()
+                # 삭제할 문구들 - README에 있어도 화면에 안 뜨게
+                for bad in [
+                    "패턴기준 버튼 안에 있는 패턴 1~5 내용.",
+                    "이게 제일 중요해.",
+                    "이건 네 규칙이니까.",
+                    "이건 네 규칙",
+                ]:
+                    sec = sec.replace(bad, "")
+                return sec
             except:
                 return None
     return None
@@ -643,19 +650,15 @@ elif st.session_state.menu == "성과":
 
 else:
     # 패턴기준 - 제목 옆 5칸(20px) 띄우고 자세히 보기 버튼
-    st.markdown('<div style="display:flex; align-items:center; gap:20px;"><h3 style="margin:0; padding:0;">패턴기준</h3><span class="pattern-detail-wrap"></span></div>', unsafe_allow_html=True)
-    # 제목 옆 5칸 위치에 버튼을 두기 위해 좁은 컬럼 사용 - 제목은 위 HTML로 이미 표시, 여기서는 버튼만 5칸 위치에 배치
-    # 실제로는 flex로 제목+버튼을 한 줄에 두기 위해 아래 컬럼을 제목 폭만큼 좁게 잡음
-    # 버튼 위치를 제목 바로 옆 5칸으로 맞추기 위해 빈 컬럼을 앞에 두지 않고 버튼 컬럼을 왼쪽에 붙임
-    btn_c1, btn_c2 = st.columns([1.1, 6.5], vertical_alignment="center", gap="small")
-    with btn_c1:
-        # 위 제목과 같은 높이에 버튼이 오도록 여백 조정 - 제목이 이미 위에 있으므로 버튼을 제목 줄로 올리는 대신, 제목 옆에 보이게 아래 마진을 음수로 조정
-        st.markdown('<div style="margin-top:-38px; margin-left:105px;"></div>', unsafe_allow_html=True)
+    t1, t2, t3 = st.columns([0.85, 1.15, 5.5], vertical_alignment="center", gap="medium")
+    with t1:
+        st.subheader("패턴기준")
+    with t2:
         btn_label = "접기" if st.session_state.show_pattern_detail else "자세히 보기"
         if st.button(btn_label, key="btn_pattern_detail"):
             st.session_state.show_pattern_detail = not st.session_state.show_pattern_detail
             st.rerun()
-    with btn_c2:
+    with t3:
         st.markdown("")
     st.write("**공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.**")
     st.write("- **패턴1 · 횡보 후 장대양봉**: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파")
@@ -668,7 +671,7 @@ else:
         readme_sec = load_readme_section4()
         if readme_sec:
             st.markdown(readme_sec)
-        # README에 4번이 없으면 아무것도 안 보여줌 - 내 규칙 fallback 삭제됨
+        # fallback 없음 - 내 규칙으로 만든 패턴 1~5 상세는 삭제됨
 
 st.markdown("""
 <style>
