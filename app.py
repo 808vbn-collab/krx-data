@@ -723,7 +723,7 @@ else:
     st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴1 · 횡보 후 장대양봉</b>: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴2 · 전고점 돌파 후 N자형 상승</b>: 전고점 뚫고 눌렸다가 다시 올라갈 때</div>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴3 · 쌍바닥 형성 후 상승</b>: 7개 조건 100점 만점. 하락추세 60>20>10, 간격 20일, 두번째 바닥 높음, 중간고점 돌파, +3%, 거래량 1.5배, 다음날 확인. 85점=돌파 당일, 100점=다음날 확인 완료</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴3 · 쌍바닥 형성 후 상승</b>: 하락추세 중에 이중바닥을 형성하고 상승</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴4 · 볼린저 스퀴즈</b>: 밴드가 좁아졌다가 오늘 위로 뚫을 때</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴5 · 엔벨로프 하단 반등</b>: KOSPI200만, 엔벨로프 하단에서 반전 양봉</div>", unsafe_allow_html=True)
     if st.session_state.show_pattern_detail:
