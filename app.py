@@ -121,8 +121,7 @@ def load_json(name):
     return None
 
 def load_readme_section4():
-    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기
-    # 내 규칙 fallback 없음 - 아래 문구는 화면에서 지우려고 적어둔 필터야
+    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기 - 내 규칙 fallback 없음
     for fname in ["README.md", "readme.md"]:
         p = os.path.join(BASE, fname)
         if os.path.exists(p):
@@ -139,9 +138,9 @@ def load_readme_section4():
                     if pos != -1:
                         end = min(end, pos)
                 sec = rest[:end].strip()
-                # 삭제할 문구들 - README에 있어도 화면에 안 뜨게
+                # 삭제할 문구 - README에 있어도 화면에 안 뜨게
                 for bad in [
-                    "패턴기준 버튼 안에 있는 패턴 1~5 내용.",
+                    "패턴기준 버튼 안에 있는 패턴 1~5 내용. 이게 제일 중요해. 이건 네 규칙이니까.",
                     "이게 제일 중요해.",
                     "이건 네 규칙이니까.",
                     "이건 네 규칙",
@@ -649,10 +648,11 @@ elif st.session_state.menu == "성과":
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 else:
-    # 패턴기준 - 제목 옆 5칸(20px) 띄우고 자세히 보기 버튼
-    t1, t2, t3 = st.columns([0.85, 1.15, 5.5], vertical_alignment="center", gap="medium")
+    # 패턴기준 - 제목 줄바꿈 방지 + 제목 옆 5칸에 자세히 보기 버튼
+    # t1을 1.4로 넓히고 white-space:nowrap으로 패턴기준이 한 줄에 나오게 함
+    t1, t2, t3 = st.columns([1.4, 1.1, 5.5], vertical_alignment="center", gap="medium")
     with t1:
-        st.subheader("패턴기준")
+        st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴기준</h3>', unsafe_allow_html=True)
     with t2:
         btn_label = "접기" if st.session_state.show_pattern_detail else "자세히 보기"
         if st.button(btn_label, key="btn_pattern_detail"):
