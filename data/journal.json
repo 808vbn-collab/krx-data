@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "date": "2026-12-04",
+    "name": "아시아종묘",
+    "code": "154030",
+    "pattern": "P4",
+    "pattern_score": 76,
+    "buy_price": 1662,
+    "buy_qty": 10,
+    "buy_amount": 16620,
+    "sell_price": 0,
+    "sell_qty": 0,
+    "sell_amount": 0,
+    "stop_loss": 1578,
+    "target_price": 1828,
+    "memo": ""
+  }
+]
