@@ -137,6 +137,11 @@ def load_readme_section4():
                     if pos != -1:
                         end = min(end, pos)
                 sec = rest[:end].strip()
+                # 펼친 화면에서 '4. 패턴 및 배점 기준' 제목 문구 삭제
+                lines = sec.splitlines()
+                lines = [l for l in lines if "4. 패턴 및 배점 기준" not in l]
+                sec = "\n".join(lines).strip()
+                # 삭제할 문구 - README에 있어도 화면에 안 뜨게
                 for bad in [
                     "패턴기준 버튼 안에 있는 패턴 1~5 내용. 이게 제일 중요해. 이건 네 규칙이니까.",
                     "이게 제일 중요해.",
@@ -662,7 +667,7 @@ else:
     # 패턴기준 - 공통 규칙 사이: 24px
     st.markdown("<div style='height:24px;'></div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:16px; line-height:1.6;'><b>공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.</b></div>", unsafe_allow_html=True)
-    # 공통 규칙 - 패턴1 사이: 32px로 늘림
+    # 공통 규칙 - 패턴1 사이: 32px
     st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴1 · 횡보 후 장대양봉</b>: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴2 · 전고점 돌파 후 N자형 상승</b>: 전고점 뚫고 눌렸다가 다시 올라갈 때</div>", unsafe_allow_html=True)
