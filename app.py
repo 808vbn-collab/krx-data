@@ -40,11 +40,9 @@ div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
     background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important;
 }
 .naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
-/* 발굴 카드 컨테이너 = 기존 stock-card 모양 - 아래 여백 늘려서 종가 줄 안 가려지게 */
 div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 16px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 20px 14px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div > div { overflow: visible !important; }
-/* 매매하기 버튼 높이 지금의 70% (30px -> 21px) - 구/신 버전 버튼 선택자 전부 커버 */
 div[data-testid="stVerticalBlockBorderWrapper"] button,
 div[data-testid="stVerticalBlockBorderWrapper"] div button,
 div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button,
@@ -66,19 +64,19 @@ div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContai
     height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
     font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
 }
-/* 매매일지 업로드 - 200MB 문구만 숨기고 버튼명은 살리기 */
 div[data-testid="stFileUploader"] { width: 100% !important; }
 div[data-testid="stFileUploader"] label { display: none !important; }
 div[data-testid="stFileUploader"] small { display: none !important; }
 div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
 div[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; }
+div[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] { display: none !important; }
 div[data-testid="stFileUploader"] section {
     background: #262730 !important;
     border: 1px solid #555 !important;
     border-radius: 8px !important;
     padding: 0 !important; min-height: 38px !important; height: 38px !important;
     display: flex !important; justify-content: center !important; align-items: center !important;
-    position: relative !important;
+    position: relative !important; overflow: hidden !important;
 }
 div[data-testid="stFileUploader"] section > div { width: 100% !important; display: flex !important; justify-content: center !important; align-items: center !important; }
 div[data-testid="stFileUploader"] section > div > div { width: 100% !important; display: flex !important; justify-content: center !important; }
@@ -88,7 +86,7 @@ div[data-testid="stFileUploader"] section button {
     background: #262730 !important; border: none !important;
     color: transparent !important; font-size: 0 !important;
     display: flex !important; justify-content: center !important; align-items: center !important;
-    position: relative !important;
+    position: relative !important; overflow: visible !important;
 }
 div[data-testid="stFileUploader"] section button span { display: none !important; }
 div[data-testid="stFileUploader"] section button::after {
@@ -102,7 +100,6 @@ div[data-testid="stFileUploader"] section button::after {
     display: block !important; visibility: visible !important;
 }
 div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !important; }
-/* 매매일지 입력 팝업 넓이 = 지금의 60% */
 div[data-testid="stDialog"] { width: 60% !important; max-width: 480px !important; }
 div[data-testid="stDialog"] > div { width: 100% !important; max-width: 480px !important; }
 div[data-testid="stDialog"] div[role="dialog"] { width: 480px !important; max-width: 60vw !important; }
@@ -121,6 +118,28 @@ def load_json(name):
                 return json.load(f)
         except:
             return None
+    return None
+
+def load_readme_section4():
+    # README.md에서 4. 패턴 및 배점 기준 섹션만 그대로 가져오기
+    for fname in ["README.md", "readme.md"]:
+        p = os.path.join(BASE, fname)
+        if os.path.exists(p):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    txt = f.read()
+                idx = txt.find("4. 패턴 및 배점 기준")
+                if idx == -1:
+                    return None
+                rest = txt[idx:]
+                end = len(rest)
+                for marker in ["\n## ", "\n# ", "\n### 5", "\n## 5", "\n5. "]:
+                    pos = rest.find(marker, 10)
+                    if pos != -1:
+                        end = min(end, pos)
+                return rest[:end].strip()
+            except:
+                return None
     return None
 
 def load_journal():
@@ -155,7 +174,6 @@ def parse_name_code(text):
         return name, code
     return text, ""
 
-# 오늘 종가 가져오기 - 발굴 결과에 있으면 그거, 없으면 네이버 실시간 시세
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_today_price(code):
     try:
@@ -208,8 +226,9 @@ if "target_price" not in st.session_state:
     st.session_state.target_price = 0
 if "prev_buy_for_sl" not in st.session_state:
     st.session_state.prev_buy_for_sl = 0
+if "show_pattern_detail" not in st.session_state:
+    st.session_state.show_pattern_detail = False
 
-# 기록추가 후 초기화는 위젯이 만들어지기 전에 여기서만 함 (팝업 안에서 지우면 에러남)
 if st.session_state.get("clear_after_add"):
     for k in ["j_name","j_code","buy_price","buy_qty","sell_price","sell_qty","j_memo","j_date","stop_loss","target_price","prev_buy_for_sl"]:
         if k in st.session_state:
@@ -235,7 +254,6 @@ if st.session_state.get("j_name", "") != st.session_state.prev_j_name:
         st.session_state.j_pattern = f"{pat} · {PATTERN_INFO.get(pat, ('', 0))[0]}"
         st.session_state.j_score = auto.get("score", PATTERN_INFO.get(pat, ('', 0))[1])
 
-# --- 매매일지 입력 팝업 (기존 왼쪽패널) - 넓이 60% ---
 @st.dialog("매매일지 입력", width="small")
 def journal_dialog():
     st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
@@ -244,14 +262,11 @@ def journal_dialog():
         j_date = st.date_input("날짜", datetime.date.today(), key="j_date")
     with nc:
         st.text_input("종목명(종목코드)", key="j_name", placeholder="예: 멀티캠퍼스 (067280)")
-
     pc, sc = st.columns(2, gap="small")
     with pc:
         st.selectbox("해당패턴", PATTERN_OPTIONS, key="j_pattern")
     with sc:
         st.number_input("패턴점수", min_value=0, max_value=100, key="j_score", disabled=True)
-
-    # 매수: 매수가 x 매수수량 = 매수금액 자동입력
     bc1, bc2, bc3 = st.columns(3, gap="small")
     with bc1:
         buy_price = st.number_input("매수가", min_value=0, value=0, key="buy_price")
@@ -260,8 +275,6 @@ def journal_dialog():
     with bc3:
         buy_amount = int(buy_price) * int(buy_qty)
         st.text_input("매수금액", value=f"{buy_amount:,}", key=f"buy_amt_{buy_price}_{buy_qty}", disabled=True)
-
-    # 매도: 매도가 x 매도수량 = 매도금액 자동입력
     sc1, sc2, sc3 = st.columns(3, gap="small")
     with sc1:
         sell_price = st.number_input("매도가", min_value=0, value=0, key="sell_price")
@@ -270,22 +283,17 @@ def journal_dialog():
     with sc3:
         sell_amount = int(sell_price) * int(sell_qty)
         st.text_input("매도금액", value=f"{sell_amount:,}", key=f"sell_amt_{sell_price}_{sell_qty}", disabled=True)
-
-    # 손절가 / 익절가 - 매수가 바뀌면 자동 계산, 직접 수정도 가능
     if buy_price != st.session_state.get("prev_buy_for_sl", 0):
         st.session_state.stop_loss = int(buy_price * 0.95) if buy_price else 0
         st.session_state.target_price = int(buy_price * 1.10) if buy_price else 0
         st.session_state.prev_buy_for_sl = buy_price
-
     sl_c, tg_c = st.columns(2, gap="small")
     with sl_c:
         stop_loss = st.number_input("손절가 (-5%)", min_value=0, key="stop_loss")
     with tg_c:
         target_price = st.number_input("익절가 (+10%)", min_value=0, key="target_price")
-
     j_memo = st.text_input("메모", key="j_memo", placeholder="직접 입력")
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
-
     c1, c2 = st.columns(2, gap="small")
     with c1:
         if st.button("기록추가", use_container_width=True, type="primary"):
@@ -328,7 +336,6 @@ try:
 except:
     pass
 
-# --- 상단: 제목 + 메뉴 5개 ---
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
     st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
@@ -355,7 +362,6 @@ with col_menu:
 
 st.divider()
 
-# ============ 1. 종목발굴 ============
 if st.session_state.menu == "발굴":
     if not result:
         st.markdown("<div style='text-align:center; margin-top:80px;'><h3>패턴에 맞는 종목이 없어요...</h3><p>오늘은 살 게 없다는 뜻이에요.</p></div>", unsafe_allow_html=True)
@@ -378,7 +384,6 @@ if st.session_state.menu == "발굴":
                     s = stocks[idx]
                     with cols[j]:
                         with st.container(border=True):
-                            # 카드 상단: 종목명(코드) + 3칸 띄우고 NAVER | 매매하기 (높이 70%, 넓이 70%)
                             hc1, hc2 = st.columns([2.8, 1.2], gap="small", vertical_alignment="center")
                             with hc1:
                                 mark = " · KOSPI200" if s.get("is_kospi200") else ""
@@ -390,7 +395,6 @@ if st.session_state.menu == "발굴":
                                     unsafe_allow_html=True
                                 )
                             with hc2:
-                                # 넓이 70%만 차지하게 가운데 정렬
                                 w1, w2, w3 = st.columns([0.15, 0.7, 0.15], gap="small")
                                 with w2:
                                     if st.button("매매하기", key=f"trade_{s['code']}", use_container_width=True):
@@ -406,7 +410,6 @@ if st.session_state.menu == "발굴":
                             st.markdown(f'<div class="card-reason">{s.get("reason","")}</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
 
-# ============ 2. 매매일지 - 보유중도 오늘 종가로 자동계산 + 칸 넓이 자동조절 + 손절/익절 ============
 elif st.session_state.menu == "매매일지":
     up_col, down_col = st.columns(2, gap="small")
     with up_col:
@@ -431,61 +434,58 @@ elif st.session_state.menu == "매매일지":
             use_container_width=True,
             key="btn_backup_download"
         )
-
     groups = {}
-    for e in st.session_state.journal:
+    for idx, e in enumerate(st.session_state.journal):
         key = e.get("code", e.get("name"))
         if key not in groups:
-            groups[key] = {"date": e.get("date",""), "name": e.get("name",""), "code": e.get("code",""), "pattern": e.get("pattern",""),
+            groups[key] = {"date": e.get("date",""), "last_date": e.get("date",""), "order": idx, "name": e.get("name",""), "code": e.get("code",""), "pattern": e.get("pattern",""),
                            "buy_qty": 0, "buy_amount": 0, "sell_qty": 0, "sell_amount": 0, "memo": e.get("memo",""),
                            "stop_loss": 0, "target_price": 0}
         g = groups[key]
         if e.get("date","") < g["date"]:
             g["date"] = e.get("date","")
+        if e.get("date","") > g["last_date"]:
+            g["last_date"] = e.get("date","")
+        g["order"] = idx
         g["buy_qty"] += int(e.get("buy_qty", e.get("qty", 0)) or 0)
         g["buy_amount"] += int(e.get("buy_amount", e.get("amount", 0)) or 0)
         g["sell_qty"] += int(e.get("sell_qty", 0) or 0)
         g["sell_amount"] += int(e.get("sell_amount", 0) or 0)
         if e.get("memo"):
             g["memo"] = e.get("memo","")
-        # 팝업에서 직접 고친 손절/익절이 있으면 그 값 우선, 없으면 나중에 평균매수가로 자동계산
         if e.get("stop_loss") and not g["stop_loss"]:
             g["stop_loss"] = int(e.get("stop_loss"))
         if e.get("target_price") and not g["target_price"]:
             g["target_price"] = int(e.get("target_price"))
-
-    # 표 칸 넓이 = 입력내용 길이 기준으로 자동 조절
+    sorted_groups = sorted(groups.items(), key=lambda kv: (kv[1].get("last_date",""), kv[1].get("order",0)), reverse=True)
     def _w(vals, min_w=0.5, max_w=2.2, per_char=0.13):
         m = max([len(str(v)) for v in vals] + [1])
         return max(min_w, min(max_w, m * per_char + 0.3))
-
     if groups:
-        date_w = _w([g["date"] for g in groups.values()] + ["날짜"], 0.9, 1.1, 0.09)
-        name_w = _w([g["name"] for g in groups.values()] + ["종목"], 0.8, 1.8, 0.14)
-        pat_w = _w([g["pattern"] for g in groups.values()] + ["패턴"], 0.5, 0.8, 0.12)
-        qty_w = _w([f"{g['buy_qty']-g['sell_qty']}주" for g in groups.values()] + ["수량"], 0.5, 0.9, 0.12)
-        buy_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["매수금"], 0.8, 1.3, 0.11)
-        stop_w = _w([f"{int(g['buy_amount']/g['buy_qty']*0.95) if g['buy_qty'] else 0:,}원" for g in groups.values()] + ["손절가"], 0.8, 1.2, 0.11)
-        target_w = _w([f"{int(g['buy_amount']/g['buy_qty']*1.10) if g['buy_qty'] else 0:,}원" for g in groups.values()] + ["익절가"], 0.8, 1.2, 0.11)
+        gvals = [g for _, g in sorted_groups]
+        date_w = _w([g["date"] for g in gvals] + ["날짜"], 0.9, 1.1, 0.09)
+        name_w = _w([g["name"] for g in gvals] + ["종목"], 0.8, 1.8, 0.14)
+        pat_w = _w([g["pattern"] for g in gvals] + ["패턴"], 0.5, 0.8, 0.12)
+        qty_w = _w([f"{g['buy_qty']-g['sell_qty']}주" for g in gvals] + ["수량"], 0.5, 0.9, 0.12)
+        buy_w = _w([f"{g['buy_amount']:,}원" for g in gvals] + ["매수금"], 0.8, 1.3, 0.11)
+        stop_w = _w([f"{int(g['buy_amount']/g['buy_qty']*0.95) if g['buy_qty'] else 0:,}원" for g in gvals] + ["손절가"], 0.8, 1.2, 0.11)
+        target_w = _w([f"{int(g['buy_amount']/g['buy_qty']*1.10) if g['buy_qty'] else 0:,}원" for g in gvals] + ["익절가"], 0.8, 1.2, 0.11)
         rate_w = _w(["수익률", "12.3%"], 0.6, 0.9, 0.11)
-        profit_w = _w([f"{g['buy_amount']:,}원" for g in groups.values()] + ["수익금"], 0.8, 1.3, 0.11)
-        memo_w = _w([g["memo"] for g in groups.values()] + ["메모"], 0.6, 2.0, 0.09)
+        profit_w = _w([f"{g['buy_amount']:,}원" for g in gvals] + ["수익금"], 0.8, 1.3, 0.11)
+        memo_w = _w([g["memo"] for g in gvals] + ["메모"], 0.6, 2.0, 0.09)
         del_w = 0.5
         col_weights = [date_w, name_w, pat_w, qty_w, buy_w, stop_w, target_w, rate_w, profit_w, memo_w, del_w]
     else:
         col_weights = [1.0, 1.1, 0.6, 0.6, 0.9, 0.9, 0.9, 0.7, 0.9, 1.0, 0.5]
-
     h_cols = st.columns(col_weights, gap="small")
     headers = ["날짜", "종목", "패턴", "수량", "매수금", "손절가", "익절가", "수익률", "수익금", "메모", "삭제"]
     for hc, h in zip(h_cols, headers):
         with hc:
             st.markdown(f"**{h}**")
     st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
-
-    for code, g in groups.items():
+    for code, g in sorted_groups:
         avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
         remain = g["buy_qty"] - g["sell_qty"]
-        # 손절/익절 자동입력: 저장된 값이 있으면 그거, 없으면 평균매수가 기준 자동계산
         if g.get("stop_loss"):
             stop_display = g["stop_loss"]
         else:
@@ -494,7 +494,6 @@ elif st.session_state.menu == "매매일지":
             target_display = g["target_price"]
         else:
             target_display = int(avg_buy * 1.10) if avg_buy else 0
-
         realized = 0
         if g["sell_qty"] > 0:
             cost_sold = avg_buy * g["sell_qty"]
@@ -522,7 +521,6 @@ elif st.session_state.menu == "매매일지":
             rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
             rate_str = f"{rate:.1f}%"
             profit_str = f"{int(realized):,}원"
-
         r_cols = st.columns(col_weights, gap="small")
         with r_cols[0]:
             st.write(g["date"])
@@ -550,14 +548,74 @@ elif st.session_state.menu == "매매일지":
                 save_journal(st.session_state.journal)
                 st.rerun()
         st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
-
     st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 보유중 종목은 오늘 종가 기준으로 수익금/수익율이 자동계산돼요. 분할 매수/매도는 같은 종목으로 자동 합쳐져요.")
 
-# ============ 3. 패턴성과 ============
 elif st.session_state.menu == "성과":
     st.subheader("패턴성과 (26. 12. 1 ~ 오늘)")
     st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
-    if not hist:
+    st.caption("1일 = 발굴 다음 거래일 종가 기준 평균 수익률. 오늘 발굴된 건 내일 종가가 들어와야 뜰 거야.")
+    price_map = {}
+    discoveries = []
+    for source in [details, hist]:
+        if isinstance(source, list):
+            for entry in source:
+                if not isinstance(entry, dict):
+                    continue
+                d = entry.get("date", "")
+                stocks_list = entry.get("stocks") or entry.get("items") or []
+                if stocks_list and isinstance(stocks_list, list):
+                    for s in stocks_list:
+                        if not isinstance(s, dict):
+                            continue
+                        code = s.get("code", "")
+                        close = s.get("close", 0) or 0
+                        pat = s.get("pattern", "")
+                        if d and code and close:
+                            price_map[(d, code)] = int(close)
+                            discoveries.append((d, code, pat, int(close)))
+                elif "code" in entry:
+                    code = entry.get("code", "")
+                    close = entry.get("close", 0) or 0
+                    pat = entry.get("pattern", "")
+                    if d and code and close:
+                        price_map[(d, code)] = int(close)
+                        discoveries.append((d, code, pat, int(close)))
+    today_date = result.get("date", "") if result else ""
+    if result and result.get("stocks"):
+        for s in result["stocks"]:
+            if s.get("code") and s.get("close"):
+                price_map[(today_date, s["code"])] = int(s["close"])
+    seen = {}
+    for d, code, pat, close in discoveries:
+        seen[(d, code)] = (d, code, pat, close)
+    discoveries = list(seen.values())
+    dates_sorted = sorted(set(d for d, _, _, _ in discoveries))
+    ret_by_pat = {}
+    for d, code, pat, close in discoveries:
+        if d not in dates_sorted:
+            continue
+        idx = dates_sorted.index(d)
+        next_close = None
+        if idx + 1 < len(dates_sorted):
+            next_d = dates_sorted[idx + 1]
+            next_close = price_map.get((next_d, code))
+            if next_close is None and next_d == today_date:
+                try:
+                    next_close = fetch_today_price(code)
+                except:
+                    next_close = None
+        else:
+            if today_date and d != today_date:
+                try:
+                    next_close = fetch_today_price(code)
+                except:
+                    next_close = None
+        if next_close and close:
+            ret = (next_close - close) / close * 100
+            if pat not in ret_by_pat:
+                ret_by_pat[pat] = []
+            ret_by_pat[pat].append(ret)
+    if not hist and not discoveries:
         st.write("아직 저장된 기록이 없어요.")
     else:
         rows = []
@@ -568,21 +626,60 @@ elif st.session_state.menu == "성과":
             ("P4","패턴4 · 볼린저 스퀴즈","밴드 축소 후 오늘 상단 돌파"),
             ("P5","패턴5 · 엔벨로프 하단 반등","KOSPI200만, 하단 터치 후 반전"),
         ]:
-            total = sum(h.get("counts",{}).get(p,0) for h in hist)
-            rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":"데이터 쌓이는 중"})
+            total = sum(h.get("counts",{}).get(p,0) for h in hist) if hist else sum(1 for _,_,pp,_ in discoveries if pp == p)
+            vals = ret_by_pat.get(p, [])
+            if vals:
+                avg = sum(vals) / len(vals)
+                one_day = f"{avg:+.1f}% ({len(vals)}개)"
+                note = "1일 수익률 계산됨"
+            else:
+                one_day = "-"
+                note = "데이터 쌓이는 중"
+            rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "1일":one_day, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":note})
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
-# ============ 4. 패턴기준 ============
 else:
-    st.subheader("패턴기준")
+    # 패턴기준 - 제목 옆 자세히 보기 버튼 + 토글
+    pt1, pt2 = st.columns([4, 1], vertical_alignment="bottom", gap="small")
+    with pt1:
+        st.subheader("패턴기준")
+    with pt2:
+        btn_label = "접기" if st.session_state.show_pattern_detail else "자세히 보기"
+        if st.button(btn_label, use_container_width=True, key="btn_pattern_detail"):
+            st.session_state.show_pattern_detail = not st.session_state.show_pattern_detail
+            st.rerun()
     st.write("**공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.**")
     st.write("- **패턴1 · 횡보 후 장대양봉**: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파")
     st.write("- **패턴2 · 전고점 돌파 후 N자형 상승**: 전고점 뚫고 눌렸다가 다시 올라갈 때")
     st.write("- **패턴3 · 쌍바닥 형성 후 상승**: 두 번 찍고 두번째가 더 높을 때, 오늘 돌파")
     st.write("- **패턴4 · 볼린저 스퀴즈**: 밴드가 좁아졌다가 오늘 위로 뚫을 때")
     st.write("- **패턴5 · 엔벨로프 하단 반등**: KOSPI200만, 엔벨로프 하단에서 반전 양봉")
+    if st.session_state.show_pattern_detail:
+        st.divider()
+        readme_sec = load_readme_section4()
+        if readme_sec:
+            st.markdown(readme_sec)
+        else:
+            # README를 못 읽을 때 fallback - 앱 기준 상세
+            st.markdown("### 4. 패턴 및 배점 기준")
+            st.markdown("**공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.**")
+            st.markdown("**패턴1 · 횡보 후 장대양봉 (72점)**")
+            st.markdown("- 30일 박스권에서 횡보, 박스 상하폭 안에서 마감 반복")
+            st.markdown("- 오늘 거래량이 최근 평균 대비 2배 이상")
+            st.markdown("- 장대양봉으로 박스 상단 돌파, 종가가 상단 위에서 마감")
+            st.markdown("**패턴2 · 전고점 돌파 후 N자형 상승 (78점)**")
+            st.markdown("- 전고점 돌파 후 눌림, 눌림이 전고점 위에서 지지")
+            st.markdown("- 눌림 후 재상승 양봉, 거래량 다시 증가")
+            st.markdown("**패턴3 · 쌍바닥 형성 후 상승 (74점)**")
+            st.markdown("- 두 번의 바닥, 두번째 바닥이 첫번째보다 높음")
+            st.markdown("- 오늘 두번째 바닥 확인 후 직전 고점 돌파")
+            st.markdown("**패턴4 · 볼린저 스퀴즈 (76점)**")
+            st.markdown("- 볼린저 밴드 폭이 최근 축소 (스퀴즈)")
+            st.markdown("- 오늘 밴드 상단 돌파 양봉")
+            st.markdown("**패턴5 · 엔벨로프 하단 반등 (70점)**")
+            st.markdown("- 대상은 KOSPI200만")
+            st.markdown("- 엔벨로프 하단 터치 후 반전 양봉, 하단 이탈 없이 마감")
 
-# 맨 아래에도 한 번 더 주입 - 스트림릿 기본 CSS가 나중에 덮는 경우 대비
 st.markdown("""
 <style>
 div[data-testid="stVerticalBlockBorderWrapper"] button {
@@ -591,7 +688,6 @@ div[data-testid="stVerticalBlockBorderWrapper"] button {
     font-size: 12px !important; line-height: 21px !important;
 }
 div[data-testid="stFileUploader"] small, div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
-div[data-testid="stFileUploader"] section button::after { content: "매매일지 업로드" !important; color: #FFCC00 !important; font-size: 14px !important; font-weight: 600 !important; }
 </style>
 """, unsafe_allow_html=True)
 
