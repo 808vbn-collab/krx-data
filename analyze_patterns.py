@@ -14,7 +14,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
-SCORE_MAP = {"P1": 72, "P2": 78, "P3": 74, "P4": 76, "P5": 70}
+# P3는 가변 85/100점이라서 여기는 참고용. 실제 점수는 check_patterns에서 계산해.
+SCORE_MAP = {"P1": 72, "P2": 78, "P3": 85, "P4": 76, "P5": 70}
 PATTERN_NAME = {
     "P1": "횡보 후 장대양봉",
     "P2": "전고점 돌파 후 N자형 상승",
@@ -275,7 +276,7 @@ def get_kospi200_set(tickers):
         sess.get("https://fc.yahoo.com", timeout=10)
         crumb_resp = sess.get("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10)
         crumb = crumb_resp.text.strip() if crumb_resp.status_code == 200 else ""
-        for host in ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]:
+        for host in ["query1.finance.【entity-yahoo¦canonical_name=Yahoo】.com", "query2.finance.【entity-yahoo¦canonical_name=Yahoo】.com"]:
             for sym in ["%5EKS200", "^KS200"]:
                 url = f"https://{host}/v10/finance/quoteSummary/{sym}?modules=components"
                 if crumb:
@@ -312,10 +313,8 @@ def get_kospi200_set(tickers):
     return s
 
 def get_korean_name(code, fallback):
-    # 최종 12개만 네이버에서 한국어 이름 가져오기
     try:
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-        # 방법 1: 모바일 API
         for url in [
             f"https://m.stock.naver.com/api/stock/{code}/basic",
             f"https://api.stock.naver.com/stock/{code}/basic",
@@ -335,7 +334,6 @@ def get_korean_name(code, fallback):
                         return str(name).strip()
             except:
                 continue
-        # 방법 2: PC 페이지 제목에서 긁기 - <title>멀티캠퍼스 : 네이버 금융</title>
         r = requests.get(f"https://finance.naver.com/item/main.naver?code={code}", headers=headers, timeout=5)
         if r.status_code == 200:
             m = re.search(r'<title>(.*?) : 네이버', r.text)
@@ -343,7 +341,6 @@ def get_korean_name(code, fallback):
                 name = m.group(1).strip()
                 if name and len(name) < 30 and "네이버" not in name:
                     return name
-            # 방법 2-2: 종목명 패턴
             m2 = re.search(r'\"stockName\"\s*:\s*\"([^\"]+)\"', r.text)
             if m2:
                 return m2.group(1).strip()
@@ -423,18 +420,51 @@ def check_patterns(df, code, name, is_kospi200):
     except:
         pass
     try:
+        # P3: 쌍바닥 7조건 100점 만점
+        # 1번 20점 + 2번 10점 + 3번 10점 + 4번 20점 + 5번 10점 + 6번 15점 + 7번 15점 = 100점
+        # 돌파 당일은 7번을 아직 모르니까 최대 85점, 다음날 확인되면 100점
         window = df.iloc[-61:]
         window_vals = window["low"].values
         low1_rel = int(np.argmin(window_vals))
-        if low1_rel < len(window_vals) - 10:
+        if low1_rel < len(window_vals) - 22:
             after_vals = window_vals[low1_rel+1:]
             low2_rel = int(np.argmin(after_vals)) + low1_rel + 1
-            if low2_rel - low1_rel >= 10:
+            gap = low2_rel - low1_rel
+            if gap >= 20:
                 low1 = float(window_vals[low1_rel])
                 low2 = float(window_vals[low2_rel])
                 mid_high = float(window["high"].values[low1_rel:low2_rel+1].max())
-                if low2 > low1 * 1.01 and prev_close <= mid_high and close > mid_high and change_rate >= 2 and vol_ratio >= 1.2:
-                    return {"pattern": "P3", "score": SCORE_MAP["P3"], "reason": f"쌍바닥 형성, 두번째 바닥이 더 높고 오늘 중간고점 돌파", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
+                # 1번 하락추세: 첫 바닥 찍을 때 60 > 20 > 10
+                low1_idx = len(df) - 61 + low1_rel
+                cond1 = False
+                if low1_idx >= 59:
+                    ma10_low = float(df["close"].iloc[low1_idx-9:low1_idx+1].mean())
+                    ma20_low = float(df["close"].iloc[low1_idx-19:low1_idx+1].mean())
+                    ma60_low = float(df["close"].iloc[low1_idx-59:low1_idx+1].mean())
+                    cond1 = ma60_low > ma20_low > ma10_low
+                cond2 = gap >= 20
+                cond3 = low2 > low1 * 1.01
+                if cond1 and cond2 and cond3:
+                    # B: 돌파 어제 + 오늘 확인 = 100점
+                    close_2ago = float(df.iloc[-3]["close"])
+                    close_yesterday = float(df.iloc[-2]["close"])
+                    close_today = float(df.iloc[-1]["close"])
+                    vol_yesterday = float(df.iloc[-2]["volume"]) if not pd.isna(df.iloc[-2]["volume"]) else 0
+                    avg_vol20_before = df["volume"].iloc[-23:-3].mean() if len(df) >= 24 else 0
+                    breakout_vol_ratio = round(vol_yesterday / avg_vol20_before, 2) if avg_vol20_before and avg_vol20_before > 0 else 0
+                    breakout_change = (close_yesterday - close_2ago) / close_2ago * 100 if close_2ago != 0 else 0
+                    cond4_yest = close_2ago <= mid_high and close_yesterday > mid_high
+                    cond5_yest = breakout_change >= 3
+                    cond6_yest = breakout_vol_ratio >= 1.5
+                    cond7 = close_today > mid_high
+                    if cond4_yest and cond5_yest and cond6_yest and cond7:
+                        return {"pattern": "P3", "score": 100, "reason": f"쌍바닥 100점, 돌파+다음날 확인 완료, 간격 {gap}일, 돌파 +{breakout_change:.1f}%, 거래량 {breakout_vol_ratio}배", "change_rate": round(breakout_change, 2), "vol_ratio": breakout_vol_ratio, "close": int(close_today)}
+                    # A: 돌파 오늘 = 85점, 내일 확인 필요
+                    cond4_today = prev_close <= mid_high and close > mid_high
+                    cond5_today = change_rate >= 3
+                    cond6_today = vol_ratio >= 1.5
+                    if cond4_today and cond5_today and cond6_today:
+                        return {"pattern": "P3", "score": 85, "reason": f"쌍바닥 85점, 돌파 당일, 내일 확인 필요, 간격 {gap}일, 돌파 +{change_rate:.1f}%, 거래량 {vol_ratio}배", "change_rate": round(change_rate, 2), "vol_ratio": vol_ratio, "close": int(close)}
     except:
         pass
     try:
@@ -505,7 +535,6 @@ def main():
             except:
                 pass
     stocks = sorted(stocks, key=lambda x: x["score"], reverse=True)
-    # 마지막에 12개만 한국어 이름으로 바꾸기
     for s in stocks:
         ko = get_korean_name(s["code"], s["name"])
         print(f"이름 변환 {s['code']} {s['name']} -> {ko}")
