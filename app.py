@@ -3,6 +3,7 @@ import json, os, datetime, requests, base64
 import pandas as pd
 
 st.set_page_config(page_title="KRX 종목발굴", layout="wide")
+st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 
 # --- 디자인 ---
 st.markdown("""
@@ -401,8 +402,8 @@ except:
 
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
-    st.markdown('<div class="english-top">STOCK SCREENER</div>', unsafe_allow_html=True)
-    st.markdown('<a href="?menu=발굴" class="big-title-link">KRX 종목발굴</a>', unsafe_allow_html=True)
+    st.markdown('<div class="english-top notranslate" translate="no">STOCK SCREENER</div>', unsafe_allow_html=True)
+    st.markdown('<a href="?menu=발굴" class="big-title-link notranslate" translate="no">KRX 종목발굴</a>', unsafe_allow_html=True)
 with col_menu:
     _, b1, g1, b2, g2, b3, g3, b4, g4, b5 = st.columns([2.35, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37], vertical_alignment="bottom", gap="small")
     with b1:
