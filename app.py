@@ -137,11 +137,9 @@ def load_readme_section4():
                     if pos != -1:
                         end = min(end, pos)
                 sec = rest[:end].strip()
-                # 펼친 화면에서 '4. 패턴 및 배점 기준' 제목 문구 삭제
                 lines = sec.splitlines()
                 lines = [l for l in lines if "4. 패턴 및 배점 기준" not in l]
                 sec = "\n".join(lines).strip()
-                # 삭제할 문구 - README에 있어도 화면에 안 뜨게
                 for bad in [
                     "패턴기준 버튼 안에 있는 패턴 1~5 내용. 이게 제일 중요해. 이건 네 규칙이니까.",
                     "이게 제일 중요해.",
@@ -155,6 +153,9 @@ def load_readme_section4():
     return None
 
 def load_journal():
+    # 일지는 data/journal.json 파일에 저장돼. 깃허브 패턴 작업은 이 파일을 안 건드려.
+    # 새로고침해도 이 파일에서 다시 불러오니까 안 사라져.
+    # 단, 스트림릿을 새로 배포하면 서버 파일이 초기화될 수 있으니, 백업 다운로드로 꼭 받아둬.
     if os.path.exists(JOURNAL_PATH):
         try:
             with open(JOURNAL_PATH, encoding="utf-8") as f:
@@ -210,7 +211,7 @@ if result and result.get("stocks"):
 PATTERN_INFO = {
     "P1": ("횡보 후 장대양봉", 72),
     "P2": ("전고점 돌파 후 N자형 상승", 78),
-    "P3": ("쌍바닥 형성 후 상승", 74),
+    "P3": ("쌍바닥 형성 후 상승", 85),
     "P4": ("볼린저 스퀴즈", 76),
     "P5": ("엔벨로프 하단 반등", 70),
 }
@@ -634,7 +635,7 @@ elif st.session_state.menu == "성과":
         for p, name, rule in [
             ("P1","패턴1 · 횡보 후 장대양봉","30일 횡보 후 거래량 2배 장대양봉 돌파"),
             ("P2","패턴2 · 전고점 돌파 후 N자형 상승","전고점 돌파 후 눌림 지지 재상승"),
-            ("P3","패턴3 · 쌍바닥 형성 후 상승","두번째 바닥이 더 높고 오늘 돌파"),
+            ("P3","패턴3 · 쌍바닥 형성 후 상승","7조건 100점. 하락추세, 간격20일, 돌파+3%, 거래량1.5배, 다음날 확인"),
             ("P4","패턴4 · 볼린저 스퀴즈","밴드 축소 후 오늘 상단 돌파"),
             ("P5","패턴5 · 엔벨로프 하단 반등","KOSPI200만, 하단 터치 후 반전"),
         ]:
@@ -651,9 +652,6 @@ elif st.session_state.menu == "성과":
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 else:
-    # 패턴기준 - 간격 정리
-    # 패턴기준 -> 공통 규칙 : 24px
-    # 공통 규칙 -> 패턴1 : 32px
     t1, t2, t3 = st.columns([1.4, 1.8, 4.8], vertical_alignment="center", gap="medium")
     with t1:
         st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴기준</h3>', unsafe_allow_html=True)
@@ -664,14 +662,12 @@ else:
             st.rerun()
     with t3:
         st.markdown("")
-    # 패턴기준 - 공통 규칙 사이: 24px
     st.markdown("<div style='height:24px;'></div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:16px; line-height:1.6;'><b>공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.</b></div>", unsafe_allow_html=True)
-    # 공통 규칙 - 패턴1 사이: 32px
     st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴1 · 횡보 후 장대양봉</b>: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴2 · 전고점 돌파 후 N자형 상승</b>: 전고점 뚫고 눌렸다가 다시 올라갈 때</div>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴3 · 쌍바닥 형성 후 상승</b>: 두 번 찍고 두번째가 더 높을 때, 오늘 돌파</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴3 · 쌍바닥 형성 후 상승</b>: 7개 조건 100점 만점. 하락추세 60>20>10, 간격 20일, 두번째 바닥 높음, 중간고점 돌파, +3%, 거래량 1.5배, 다음날 확인. 85점=돌파 당일, 100점=다음날 확인 완료</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴4 · 볼린저 스퀴즈</b>: 밴드가 좁아졌다가 오늘 위로 뚫을 때</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴5 · 엔벨로프 하단 반등</b>: KOSPI200만, 엔벨로프 하단에서 반전 양봉</div>", unsafe_allow_html=True)
     if st.session_state.show_pattern_detail:
