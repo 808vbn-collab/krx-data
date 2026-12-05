@@ -421,6 +421,7 @@ def journal_dialog():
 @st.dialog("발굴 기록", width="large")
 def history_dialog():
     seen = {}
+    # history 파일: counts만 있는 경우도 있고, stocks가 있는 경우도 있음 - 둘 다 읽음
     for source in [details, hist]:
         if isinstance(source, list):
             for entry in source:
@@ -439,13 +440,12 @@ def history_dialog():
                     code = entry.get("code", "")
                     if d and code:
                         seen[(d, code)] = {"date": d, "code": code, "name": entry.get("name",""), "pattern": entry.get("pattern",""), "pattern_name": entry.get("pattern_name",""), "score": entry.get("score", 0)}
-    # 오늘 발굴분은 result.json에서 무조건 합침
     if result and result.get("stocks"):
         d = result.get("date", "")
         for s in result["stocks"]:
             if s.get("code"):
                 seen[(d, s["code"])] = {"date": d, "code": s["code"], "name": s.get("name",""), "pattern": s.get("pattern",""), "pattern_name": s.get("pattern_name",""), "score": s.get("score", 0)}
-    # 12-04 복구: history에 12-04가 없으면, 매매일지에 있는 12-04를 발굴 기록으로 보여줌
+    # 12-04 복구: history에 없어도 매매일지 12-04로 보여줌
     has_1204 = any(v["date"] == "2026-12-04" for v in seen.values())
     if not has_1204:
         for e in st.session_state.get("journal", []):
@@ -472,7 +472,6 @@ def history_dialog():
                 if idx >= len(group):
                     continue
                 it = group[idx]
-                # 1번: 칸을 지금의 60%로 - width 60%, 글자도 작게
                 with cols[j]:
                     st.markdown(f"<div style='width:60%; border:1px solid #3a3a3a; border-radius:10px; padding:8px 10px; margin-bottom:10px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px;'><span style='font-size:13px; font-weight:700; white-space:nowrap;'>{it['name']} ({it['code']})</span><span style='font-size:13px; white-space:nowrap;'>{it['pattern']}</span><span style='font-size:13px; color:#ffcc00; font-weight:600; white-space:nowrap;'>{it['score']}점</span></div>", unsafe_allow_html=True)
         st.divider()
@@ -786,7 +785,6 @@ elif st.session_state.menu == "매매일지":
     st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 수익률, 수익금은 수수료 0.015%, 거래세 0.18%를 뺀 실제 수익이야. 보유중 종목은 오늘 종가 기준으로 자동계산돼요. 분할 매수/매도는 같은 종목으로 자동 합쳐져요.")
 
 elif st.session_state.menu == "성과":
-    # 3번: 제목이랑 버튼 바로 붙임 - 사이 간격 칸 없음
     hdr1, hdr2 = st.columns([2.6, 1.0], vertical_alignment="center", gap="small")
     with hdr1:
         st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴성과 (26. 12. 1 ~ 오늘)</h3>', unsafe_allow_html=True)
