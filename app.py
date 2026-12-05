@@ -260,24 +260,6 @@ def fetch_kospi():
         return 0, 0
     return 0, 0
 
-@st.cache_data(ttl=600, show_spinner=False)
-def fetch_market_indices():
-    try:
-        url = "https://polling.finance.naver.com/api/realtime?query=SERVICE_INDEX:KOSPI,SERVICE_INDEX:KOSDAQ,SERVICE_INDEX:KPI200,SERVICE_EXCHANGE:USD_KRW"
-        r = requests.get(url, headers={"User-Agent":"Mozilla/5.0"}, timeout=5)
-        datas = r.json().get("datas", [])
-        keys = ["KOSPI", "KOSDAQ", "KPI200", "USD_KRW"]
-        out = {}
-        for i, key in enumerate(keys):
-            if i < len(datas):
-                d = datas[i]
-                out[key] = {"price": float(d.get("nv", 0) or 0), "change": float(d.get("cv", 0) or 0), "rate": float(d.get("cr", 0) or 0)}
-            else:
-                out[key] = {"price": 0, "change": 0, "rate": 0}
-        return out
-    except:
-        return {}
-
 result = load_json("result.json")
 hist = load_json("discovery_history.json") or []
 details = load_json("discovery_details.json") or []
@@ -297,6 +279,9 @@ PATTERN_INFO = {
 PATTERN_OPTIONS = [f"{k} · {v[0]}" for k, v in PATTERN_INFO.items()]
 
 if "menu" not in st.session_state:
+    st.session_state.menu = "발굴"
+# 오늘의 시장 메뉴 삭제 - 예전 메뉴가 남아있으면 발굴로 돌림
+if st.session_state.menu == "시장":
     st.session_state.menu = "발굴"
 if "journal" not in st.session_state:
     st.session_state.journal = load_journal()
@@ -420,7 +405,6 @@ def journal_dialog():
 
 @st.dialog("발굴 기록", width="large")
 def history_dialog():
-    # 1번: 팝업 전체 넓이를 줄임 + 카드 사이 공백 0으로
     st.markdown("""
     <style>
     div[data-testid="stDialog"] > div { width: 480px !important; max-width: 480px !important; }
@@ -471,7 +455,6 @@ def history_dialog():
         st.markdown(f"**{d}**", unsafe_allow_html=True)
         group = [x for x in all_items if x["date"] == d]
         for i in range(0, len(group), 2):
-            # 1번: 두 카드 사이 공백 0 - flex gap 0, 카드끼리 딱 붙음
             row_html = "<div style='display:flex; gap:0; width:100%; margin-bottom:10px;'>"
             for j in range(2):
                 idx = i + j
@@ -501,25 +484,23 @@ with col_title:
     st.markdown('<div class="english-top notranslate" translate="no">STOCK SCREENER</div>', unsafe_allow_html=True)
     st.markdown('<div class="big-title-link notranslate" translate="no">KRX 종목발굴</div>', unsafe_allow_html=True)
 with col_menu:
-    _, b1, g1, b2, g2, b3, g3, b4, g4, b5, g5, b6 = st.columns([1.6, 1.25, 0.15, 1.25, 0.15, 1.25, 0.15, 1.25, 0.15, 1.25, 0.15, 1.25], vertical_alignment="bottom", gap="small")
+    # 오늘의 시장 삭제 - 종목발굴 - 최신데이터 - 매매일지 - 패턴성과 - 패턴기준
+    _, b1, g1, b2, g2, b3, g3, b4, g4, b5 = st.columns([1.6, 1.25, 0.15, 1.25, 0.15, 1.25, 0.15, 1.25, 0.15, 1.25], vertical_alignment="bottom", gap="small")
     with b1:
         if st.button("종목발굴", use_container_width=True):
             st.session_state.menu = "발굴"
     with b2:
-        if st.button("오늘의 시장", use_container_width=True):
-            st.session_state.menu = "시장"
-    with b3:
         if st.button("최신데이터", use_container_width=True):
             st.cache_data.clear()
             st.rerun()
-    with b4:
+    with b3:
         if st.button("매매일지", use_container_width=True):
             st.session_state.menu = "매매일지"
             journal_dialog()
-    with b5:
+    with b4:
         if st.button("패턴성과", use_container_width=True):
             st.session_state.menu = "성과"
-    with b6:
+    with b5:
         if st.button("패턴기준", use_container_width=True):
             st.session_state.menu = "설명"
 
@@ -582,60 +563,6 @@ if st.session_state.menu == "발굴":
                             st.markdown(f'<div class="card-pattern-row">{s["pattern"]} · {s.get("pattern_name","")} · {s["score"]}점</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-reason">{s.get("reason","")}</div>', unsafe_allow_html=True)
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
-
-elif st.session_state.menu == "시장":
-    st.markdown('<h3 style="margin:0 0 16px 0;">오늘의 시장</h3>', unsafe_allow_html=True)
-    st.caption("네이버 실시간 지수 기준. 10분마다 새로고침돼. 장중에는 실시간, 장 끝나면 종가로 보여.")
-    idx = fetch_market_indices()
-    if not idx or idx.get("KOSPI", {}).get("price", 0) == 0:
-        st.write("지금 시장 데이터를 못 가져왔어. 잠시 뒤에 오늘의 시장 버튼을 다시 눌러봐.")
-    else:
-        def _card(name, data, is_fx=False):
-            price = data["price"]
-            chg = data["change"]
-            rate = data["rate"]
-            if rate > 0:
-                col = "#ff5555"
-                arrow = "▲"
-                sign = "+"
-            elif rate < 0:
-                col = "#5555ff"
-                arrow = "▼"
-                sign = ""
-            else:
-                col = "#a0a0a0"
-                arrow = "–"
-                sign = ""
-            if is_fx:
-                price_str = f"{price:,.1f}원"
-                chg_str = f"{chg:+.1f}원"
-            else:
-                price_str = f"{price:,.2f}"
-                chg_str = f"{chg:+.2f}"
-            return f"""
-            <div style='border:1px solid #3a3a3a; border-radius:12px; padding:16px 14px; background:transparent;'>
-                <div style='font-size:15px; color:#a0a0a0; margin-bottom:8px;'>{name}</div>
-                <div style='font-size:26px; font-weight:800; line-height:1.1; margin-bottom:8px;'>{price_str}</div>
-                <div style='font-size:15px; color:{col}; font-weight:600;'>{arrow} {chg_str} ({sign}{rate:.2f}%)</div>
-            </div>
-            """
-        c1, c2, c3, c4 = st.columns(4, gap="small")
-        with c1:
-            st.markdown(_card("코스피", idx.get("KOSPI", {})), unsafe_allow_html=True)
-        with c2:
-            st.markdown(_card("코스닥", idx.get("KOSDAQ", {})), unsafe_allow_html=True)
-        with c3:
-            st.markdown(_card("코스피200", idx.get("KPI200", {})), unsafe_allow_html=True)
-        with c4:
-            st.markdown(_card("달러 · 원", idx.get("USD_KRW", {}), is_fx=True), unsafe_allow_html=True)
-        st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
-        kospi_rate = idx.get("KOSPI", {}).get("rate", 0)
-        if kospi_rate <= -1.5:
-            st.markdown(f"<div style='background:#4a1a1a; border:1px solid #ff5555; border-radius:8px; padding:10px 12px; font-size:15px;'>⚠코스피 {kospi_rate:.2f}% 하락중 &nbsp;·&nbsp; 매수 주의</div>", unsafe_allow_html=True)
-        elif kospi_rate <= -1.0:
-            st.markdown(f"<div style='background:#3a331a; border:1px solid #ffcc00; border-radius:8px; padding:10px 12px; font-size:15px;'>⚠코스피 {kospi_rate:.2f}% 하락중 &nbsp;·&nbsp; 주의 바람</div>", unsafe_allow_html=True)
-        else:
-            st.caption("코스피 -1% 이내라서 오늘은 경고 없어.")
 
 elif st.session_state.menu == "매매일지":
     token_ok = bool(get_github_token()) and not GITHUB_OWNER.startswith("여기에")
