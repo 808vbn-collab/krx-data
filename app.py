@@ -448,15 +448,17 @@ if st.session_state.menu == "발굴":
         date_str = result.get("date", "")
         stocks = result.get("stocks", [])
         counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
-        st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
         kospi_price, kospi_cr = fetch_kospi()
         if kospi_price > 0:
             if kospi_cr <= -1.5:
-                st.markdown(f"<div style='background:#4a1a1a; border:1px solid #ff5555; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:15px;'>⚠ 오늘 코스피 {kospi_price:,.0f} ({kospi_cr:+.2f}%) 하락 중. 시장이 안 좋아서 신규 매수는 조심해.</div>", unsafe_allow_html=True)
+                kospi_html = f"<span style='background:#4a1a1a; border:1px solid #ff5555; border-radius:8px; padding:6px 10px; font-size:15px; white-space:nowrap;'>⚠코스피 {kospi_cr:.2f}% 하락중 &nbsp;·&nbsp; 매수 주의</span>"
             elif kospi_cr <= -1.0:
-                st.markdown(f"<div style='background:#3a331a; border:1px solid #ffcc00; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:15px;'>코스피 {kospi_price:,.0f} ({kospi_cr:+.2f}%) 하락 중. 조금 조심해.</div>", unsafe_allow_html=True)
+                kospi_html = f"<span style='background:#3a331a; border:1px solid #ffcc00; border-radius:8px; padding:6px 10px; font-size:15px; white-space:nowrap;'>⚠코스피 {kospi_cr:.2f}% 하락중 &nbsp;·&nbsp; 주의 바람</span>"
             else:
-                st.markdown(f"<div style='font-size:14px; color:#a0a0a0; margin-bottom:10px;'>코스피 {kospi_price:,.0f} ({kospi_cr:+.2f}%)</div>", unsafe_allow_html=True)
+                kospi_html = f"<span style='font-size:14px; color:#a0a0a0; white-space:nowrap;'>코스피 {kospi_cr:+.2f}%</span>"
+            st.markdown(f"<div style='display:flex; align-items:center; flex-wrap:wrap; margin-top:10px; margin-bottom:14px;'><span style='font-size:18px; font-weight:600; white-space:nowrap;'>기준일 · {date_str}</span><span>&nbsp;&nbsp;&nbsp;</span>{kospi_html}</div>", unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
         count_html = f'전체 · {len(stocks)}개&nbsp;&nbsp;(&nbsp;패턴1 · {counts["P1"]}개&nbsp;&nbsp;패턴2 · {counts["P2"]}개&nbsp;&nbsp;패턴3 · {counts["P3"]}개&nbsp;&nbsp;패턴4 · {counts["P4"]}개&nbsp;&nbsp;패턴5 · {counts["P5"]}개&nbsp;)'
         st.markdown(f'<div class="count-line">{count_html}</div>', unsafe_allow_html=True)
         if len(stocks) == 0:
