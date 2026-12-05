@@ -705,7 +705,7 @@ elif st.session_state.menu == "성과":
                 one_day = "-"
                 note = "데이터 쌓이는 중"
             rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "1일":one_day, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":note})
-        # 패턴성과 표: 분류줄 가운데, 숫자칸 가운데, 규칙 30% 늘리고 비고만큼 줄임
+        # 패턴성과 표: 분류줄 가운데, 숫자칸 가운데, 1일~최고 동일 넓이, 비고에 남는 넓이
         st.markdown("""
         <style>
         .perf-table { width:100%; border-collapse: collapse; font-size:14px; }
@@ -716,15 +716,15 @@ elif st.session_state.menu == "성과":
         .perf-table th:nth-child(1) { width:20%; }
         .perf-table th:nth-child(2) { width:27.3%; }
         .perf-table th:nth-child(3) { width:7%; }
-        .perf-table th:nth-child(4) { width:8%; }
-        .perf-table th:nth-child(5) { width:6%; }
-        .perf-table th:nth-child(6) { width:6%; }
-        .perf-table th:nth-child(7) { width:6%; }
-        .perf-table th:nth-child(8) { width:10%; }
-        .perf-table th:nth-child(9) { width:9.7%; }
+        .perf-table th:nth-child(4) { width:7%; }
+        .perf-table th:nth-child(5) { width:7%; }
+        .perf-table th:nth-child(6) { width:7%; }
+        .perf-table th:nth-child(7) { width:7%; }
+        .perf-table th:nth-child(8) { width:7%; }
+        .perf-table th:nth-child(9) { width:10.7%; }
         </style>
         """, unsafe_allow_html=True)
-        perf_headers = ["패턴","규칙","발생횟수","1일","5일","10일","20일","최고수익률","비고"]
+        perf_headers = ["패턴","규칙","발생횟수","1일","5일","10일","20일","최고","비고"]
         perf_html = '<table class="perf-table"><thead><tr>' + "".join([f"<th>{h}</th>" for h in perf_headers]) + "</tr></thead><tbody>"
         for r in rows:
             perf_html += "<tr>"
