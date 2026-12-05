@@ -8,21 +8,12 @@
       "P3": 0,
       "P4": 0,
       "P5": 0
-    }
-  },
-  {
-    "date": "2026-12-02",
-    "total": 0,
-    "counts": {
-      "P1": 0,
-      "P2": 0,
-      "P3": 0,
-      "P4": 0,
-      "P5": 0
-    }
+    },
+    "stocks": []
   },
   {
     "date": "2026-12-03",
+    "total": 12,
     "counts": {
       "P1": 2,
       "P2": 1,
@@ -30,17 +21,67 @@
       "P4": 3,
       "P5": 4
     },
-    "total": 12
+    "stocks": []
   },
   {
     "date": "2026-12-04",
+    "total": 6,
     "counts": {
       "P1": 0,
       "P2": 0,
-      "P3": 0,
-      "P4": 0,
+      "P3": 5,
+      "P4": 1,
       "P5": 0
     },
-    "total": 0
+    "stocks": [
+      {
+        "name": "YW",
+        "code": "051390",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 85,
+        "close": 4100
+      },
+      {
+        "name": "Kaysign",
+        "code": "192250",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 85,
+        "close": 11430
+      },
+      {
+        "name": "Photon",
+        "code": "208710",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 85,
+        "close": 2650
+      },
+      {
+        "name": "Kencoa Aerospace",
+        "code": "274090",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 85,
+        "close": 10200
+      },
+      {
+        "name": "PS Electronics",
+        "code": "332570",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 85,
+        "close": 7690
+      },
+      {
+        "name": "Asia Seed",
+        "code": "154030",
+        "pattern": "P4",
+        "pattern_name": "볼린저 스퀴즈",
+        "score": 76,
+        "close": 1662
+      }
+    ]
   }
 ]
