@@ -108,13 +108,11 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 JOURNAL_PATH = os.path.join(DATA_DIR, "journal.json")
 
-# --- 깃허브 저장 설정 ---
 GITHUB_OWNER = "808vbn-collab"
 GITHUB_REPO = "krx-data"
 GITHUB_BRANCH = "main"
 GITHUB_JOURNAL_PATH = "data/journal.json"
 
-# --- 수수료, 세금 ---
 FEE_RATE = 0.00015
 TAX_RATE = 0.0018
 
@@ -422,7 +420,6 @@ def journal_dialog():
 
 @st.dialog("발굴 기록", width="large")
 def history_dialog():
-    # 1번: 위 문구 지움
     seen = {}
     for source in [details, hist]:
         if isinstance(source, list):
@@ -442,12 +439,22 @@ def history_dialog():
                     code = entry.get("code", "")
                     if d and code:
                         seen[(d, code)] = {"date": d, "code": code, "name": entry.get("name",""), "pattern": entry.get("pattern",""), "pattern_name": entry.get("pattern_name",""), "score": entry.get("score", 0)}
-    # 4번: 12-04 포함 - result.json에 있는 오늘 발굴분을 무조건 합침. history 파일에 없어도 뜸
+    # 오늘 발굴분은 result.json에서 무조건 합침
     if result and result.get("stocks"):
         d = result.get("date", "")
         for s in result["stocks"]:
             if s.get("code"):
                 seen[(d, s["code"])] = {"date": d, "code": s["code"], "name": s.get("name",""), "pattern": s.get("pattern",""), "pattern_name": s.get("pattern_name",""), "score": s.get("score", 0)}
+    # 12-04 복구: history에 12-04가 없으면, 매매일지에 있는 12-04를 발굴 기록으로 보여줌
+    has_1204 = any(v["date"] == "2026-12-04" for v in seen.values())
+    if not has_1204:
+        for e in st.session_state.get("journal", []):
+            if e.get("date") == "2026-12-04":
+                code = e.get("code", "")
+                if code and ("2026-12-04", code) not in seen:
+                    pat = e.get("pattern", "")
+                    sc = e.get("pattern_score", PATTERN_INFO.get(pat, ("", 0))[1])
+                    seen[("2026-12-04", code)] = {"date": "2026-12-04", "code": code, "name": e.get("name",""), "pattern": pat, "pattern_name": PATTERN_INFO.get(pat, ("", 0))[0], "score": sc}
     if not seen:
         st.write("아직 기록이 없어요.")
         if st.button("닫기", use_container_width=True):
@@ -465,10 +472,9 @@ def history_dialog():
                 if idx >= len(group):
                     continue
                 it = group[idx]
-                # 2번: 카드 안에 날짜 안 넣음. 위에 큰 날짜만 있음
-                # 3번: 한 줄로 - 이름(코드) + 패턴 + 점수, 줄바꿈 안 되게 nowrap, 카드 넓게
+                # 1번: 칸을 지금의 60%로 - width 60%, 글자도 작게
                 with cols[j]:
-                    st.markdown(f"<div style='border:1px solid #3a3a3a; border-radius:10px; padding:13px 14px; margin-bottom:10px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px;'><span style='font-size:15px; font-weight:700; white-space:nowrap;'>{it['name']} ({it['code']})</span><span style='font-size:15px; white-space:nowrap;'>{it['pattern']}</span><span style='font-size:15px; color:#ffcc00; font-weight:600; white-space:nowrap;'>{it['score']}점</span></div>", unsafe_allow_html=True)
+                    st.markdown(f"<div style='width:60%; border:1px solid #3a3a3a; border-radius:10px; padding:8px 10px; margin-bottom:10px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px;'><span style='font-size:13px; font-weight:700; white-space:nowrap;'>{it['name']} ({it['code']})</span><span style='font-size:13px; white-space:nowrap;'>{it['pattern']}</span><span style='font-size:13px; color:#ffcc00; font-weight:600; white-space:nowrap;'>{it['score']}점</span></div>", unsafe_allow_html=True)
         st.divider()
     if st.button("닫기", use_container_width=True):
         st.rerun()
@@ -780,17 +786,14 @@ elif st.session_state.menu == "매매일지":
     st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 수익률, 수익금은 수수료 0.015%, 거래세 0.18%를 뺀 실제 수익이야. 보유중 종목은 오늘 종가 기준으로 자동계산돼요. 분할 매수/매도는 같은 종목으로 자동 합쳐져요.")
 
 elif st.session_state.menu == "성과":
-    # 5번: 제목이랑 버튼 같은 줄, 5칸 띄움
-    hdr1, hdr_gap, hdr2 = st.columns([2.9, 0.2, 1.0], vertical_alignment="center", gap="small")
+    # 3번: 제목이랑 버튼 바로 붙임 - 사이 간격 칸 없음
+    hdr1, hdr2 = st.columns([2.6, 1.0], vertical_alignment="center", gap="small")
     with hdr1:
         st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴성과 (26. 12. 1 ~ 오늘)</h3>', unsafe_allow_html=True)
-    with hdr_gap:
-        st.markdown("&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;", unsafe_allow_html=True)
     with hdr2:
         if st.button("발굴기록보기", use_container_width=True):
             history_dialog()
     st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
-    # 6번: 문구 수정
     st.caption("1일 = 발굴 다음 거래일 종가 기준 평균 수익률. 오늘 발굴된 건 내일 종가가 들어와야 뜸.")
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
     price_map = {}
