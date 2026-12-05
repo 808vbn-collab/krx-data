@@ -705,7 +705,41 @@ elif st.session_state.menu == "성과":
                 one_day = "-"
                 note = "데이터 쌓이는 중"
             rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "1일":one_day, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":note})
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        # 패턴성과 표: 분류줄 가운데, 숫자칸 가운데, 규칙 70%, 비고 넓게
+        st.markdown("""
+        <style>
+        .perf-table { width:100%; border-collapse: collapse; font-size:14px; }
+        .perf-table th { text-align:center !important; background:#262730; color:white; padding:10px 6px; border-bottom:1px solid #444; font-weight:600; white-space:nowrap; }
+        .perf-table td { padding:10px 6px; border-bottom:1px solid #333; vertical-align:middle; }
+        .perf-table td.center { text-align:center !important; }
+        .perf-table td.left { text-align:left; }
+        .perf-table th:nth-child(1) { width:20%; }
+        .perf-table th:nth-child(2) { width:21%; }
+        .perf-table th:nth-child(3) { width:7%; }
+        .perf-table th:nth-child(4) { width:8%; }
+        .perf-table th:nth-child(5) { width:6%; }
+        .perf-table th:nth-child(6) { width:6%; }
+        .perf-table th:nth-child(7) { width:6%; }
+        .perf-table th:nth-child(8) { width:10%; }
+        .perf-table th:nth-child(9) { width:16%; }
+        </style>
+        """, unsafe_allow_html=True)
+        perf_headers = ["패턴","규칙","발생횟수","1일","5일","10일","20일","최고수익률","비고"]
+        perf_html = '<table class="perf-table"><thead><tr>' + "".join([f"<th>{h}</th>" for h in perf_headers]) + "</tr></thead><tbody>"
+        for r in rows:
+            perf_html += "<tr>"
+            perf_html += f"<td class='left'>{r['패턴']}</td>"
+            perf_html += f"<td class='left'>{r['규칙']}</td>"
+            perf_html += f"<td class='center'>{r['발생횟수']}</td>"
+            perf_html += f"<td class='center'>{r['1일']}</td>"
+            perf_html += f"<td class='center'>{r['5일']}</td>"
+            perf_html += f"<td class='center'>{r['10일']}</td>"
+            perf_html += f"<td class='center'>{r['20일']}</td>"
+            perf_html += f"<td class='center'>{r['최고수익률']}</td>"
+            perf_html += f"<td class='left'>{r['비고']}</td>"
+            perf_html += "</tr>"
+        perf_html += "</tbody></table>"
+        st.markdown(perf_html, unsafe_allow_html=True)
 
 else:
     t1, t2, t3 = st.columns([1.4, 1.8, 4.8], vertical_alignment="center", gap="medium")
