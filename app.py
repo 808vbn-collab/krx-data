@@ -134,7 +134,7 @@ def save_journal_to_github(journal):
         return False, "깃허브 아이디, 저장소 이름 안 바뀜"
     try:
         url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{GITHUB_JOURNAL_PATH}"
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.【entity-github¦canonical_name=github】+json"}
         sha = None
         r = requests.get(url, headers=headers, params={"ref": GITHUB_BRANCH}, timeout=10)
         if r.status_code == 200:
@@ -546,11 +546,11 @@ elif st.session_state.menu == "매매일지":
         col_weights = [date_w, name_w, pat_w, qty_w, buy_w, stop_w, target_w, rate_w, profit_w, memo_w, del_w]
     else:
         col_weights = [1.0, 1.1, 0.6, 0.6, 0.9, 0.9, 0.9, 0.7, 0.9, 1.0, 0.5]
-    h_cols = st.columns(col_weights, gap="small")
+    h_cols = st.columns(col_weights, gap="small", vertical_alignment="center")
     headers = ["날짜", "종목", "패턴", "수량", "매수금", "손절가", "익절가", "수익률", "수익금", "메모", "삭제"]
     for hc, h in zip(h_cols, headers):
         with hc:
-            st.markdown(f"**{h}**")
+            st.markdown(f"<div style='text-align:center; font-weight:700;'>{h}</div>", unsafe_allow_html=True)
     st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
     for code, g in sorted_groups:
         avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
@@ -590,27 +590,27 @@ elif st.session_state.menu == "매매일지":
             rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
             rate_str = f"{rate:.1f}%"
             profit_str = f"{int(realized):,}원"
-        r_cols = st.columns(col_weights, gap="small")
+        r_cols = st.columns(col_weights, gap="small", vertical_alignment="center")
         with r_cols[0]:
-            st.write(g["date"])
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{g['date']}</div>", unsafe_allow_html=True)
         with r_cols[1]:
-            st.write(f"{g['name']}")
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{g['name']}</div>", unsafe_allow_html=True)
         with r_cols[2]:
-            st.write(g["pattern"])
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{g['pattern']}</div>", unsafe_allow_html=True)
         with r_cols[3]:
-            st.write(f"{remain}주")
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{remain}주</div>", unsafe_allow_html=True)
         with r_cols[4]:
-            st.write(f"{g['buy_amount']:,}원")
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{g['buy_amount']:,}원</div>", unsafe_allow_html=True)
         with r_cols[5]:
-            st.write(f"{stop_display:,}원")
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{stop_display:,}원</div>", unsafe_allow_html=True)
         with r_cols[6]:
-            st.write(f"{target_display:,}원")
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{target_display:,}원</div>", unsafe_allow_html=True)
         with r_cols[7]:
-            st.write(rate_str)
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{rate_str}</div>", unsafe_allow_html=True)
         with r_cols[8]:
-            st.write(profit_str)
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{profit_str}</div>", unsafe_allow_html=True)
         with r_cols[9]:
-            st.write(g["memo"])
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{g['memo']}</div>", unsafe_allow_html=True)
         with r_cols[10]:
             if st.button("✕", key=f"del_{code}", use_container_width=True):
                 st.session_state.journal = [e for e in st.session_state.journal if e.get("code") != code]
