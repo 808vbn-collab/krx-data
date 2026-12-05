@@ -420,8 +420,14 @@ def journal_dialog():
 
 @st.dialog("발굴 기록", width="large")
 def history_dialog():
+    # 1번: 팝업 전체 넓이를 줄임 + 카드 사이 공백 0으로
+    st.markdown("""
+    <style>
+    div[data-testid="stDialog"] > div { width: 480px !important; max-width: 480px !important; }
+    div[data-testid="stDialog"] div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
+    </style>
+    """, unsafe_allow_html=True)
     seen = {}
-    # history 파일: counts만 있는 경우도 있고, stocks가 있는 경우도 있음 - 둘 다 읽음
     for source in [details, hist]:
         if isinstance(source, list):
             for entry in source:
@@ -445,7 +451,6 @@ def history_dialog():
         for s in result["stocks"]:
             if s.get("code"):
                 seen[(d, s["code"])] = {"date": d, "code": s["code"], "name": s.get("name",""), "pattern": s.get("pattern",""), "pattern_name": s.get("pattern_name",""), "score": s.get("score", 0)}
-    # 12-04 복구: history에 없어도 매매일지 12-04로 보여줌
     has_1204 = any(v["date"] == "2026-12-04" for v in seen.values())
     if not has_1204:
         for e in st.session_state.get("journal", []):
@@ -466,14 +471,17 @@ def history_dialog():
         st.markdown(f"**{d}**", unsafe_allow_html=True)
         group = [x for x in all_items if x["date"] == d]
         for i in range(0, len(group), 2):
-            cols = st.columns(2, gap="small")
+            # 1번: 두 카드 사이 공백 0 - flex gap 0, 카드끼리 딱 붙음
+            row_html = "<div style='display:flex; gap:0; width:100%; margin-bottom:10px;'>"
             for j in range(2):
                 idx = i + j
-                if idx >= len(group):
-                    continue
-                it = group[idx]
-                with cols[j]:
-                    st.markdown(f"<div style='width:60%; border:1px solid #3a3a3a; border-radius:10px; padding:8px 10px; margin-bottom:10px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px;'><span style='font-size:13px; font-weight:700; white-space:nowrap;'>{it['name']} ({it['code']})</span><span style='font-size:13px; white-space:nowrap;'>{it['pattern']}</span><span style='font-size:13px; color:#ffcc00; font-weight:600; white-space:nowrap;'>{it['score']}점</span></div>", unsafe_allow_html=True)
+                if idx < len(group):
+                    it = group[idx]
+                    row_html += f"<div style='width:50%; box-sizing:border-box; padding:0; margin:0;'><div style='border:1px solid #3a3a3a; border-radius:10px; padding:8px 10px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px; box-sizing:border-box; margin:0;'><span style='font-size:13px; font-weight:700; white-space:nowrap;'>{it['name']} ({it['code']})</span><span style='font-size:13px; white-space:nowrap;'>{it['pattern']}</span><span style='font-size:13px; color:#ffcc00; font-weight:600; white-space:nowrap;'>{it['score']}점</span></div></div>"
+                else:
+                    row_html += "<div style='width:50%;'></div>"
+            row_html += "</div>"
+            st.markdown(row_html, unsafe_allow_html=True)
         st.divider()
     if st.button("닫기", use_container_width=True):
         st.rerun()
