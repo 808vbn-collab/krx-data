@@ -9,8 +9,8 @@ st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True
 st.markdown("""
 <style>
 .english-top { font-size:13px !important; letter-spacing:3px; color:#a0a0a0; margin:0 0 8px 0 !important; padding-left:12px !important; }
-.big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:2px 0 16px 0 !important; padding:0 0 4px 0 !important; }
-.big-title-link:hover { color:#ffcc00 !important; text-decoration:none !important; }
+.big-title-link { font-size:52px !important; font-weight:800; color:white !important; text-decoration:none !important; line-height:1.1; display:block; margin:2px 0 16px 0 !important; padding:0 0 4px 0 !important; cursor:default !important; }
+.big-title-link:hover { color:white !important; text-decoration:none !important; cursor:default !important; }
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
 .count-line { font-size:16px; margin:10px 0 44px 0 !important; }
 .date-text { font-size:18px; font-weight:600; white-space:nowrap; margin-top:10px !important; margin-bottom:14px !important; padding-top:0 !important; }
@@ -395,34 +395,32 @@ try:
         st.query_params.clear()
         st.session_state.menu = "발굴"
         st.rerun()
-    if qp.get("menu") == "발굴":
-        st.session_state.menu = "발굴"
 except:
     pass
 
 col_title, col_menu = st.columns([1.2, 2.8], vertical_alignment="bottom")
 with col_title:
     st.markdown('<div class="english-top notranslate" translate="no">STOCK SCREENER</div>', unsafe_allow_html=True)
-    st.markdown('<a href="?menu=발굴" class="big-title-link notranslate" translate="no">KRX 종목발굴</a>', unsafe_allow_html=True)
+    st.markdown('<div class="big-title-link notranslate" translate="no">KRX 종목발굴</div>', unsafe_allow_html=True)
 with col_menu:
     _, b1, g1, b2, g2, b3, g3, b4, g4, b5 = st.columns([2.35, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37, 0.2, 1.37], vertical_alignment="bottom", gap="small")
     with b1:
         if st.button("종목발굴", use_container_width=True):
             st.session_state.menu = "발굴"
     with b2:
-        if st.button("매매일지", use_container_width=True):
-            st.session_state.menu = "매매일지"
-            journal_dialog()
-    with b3:
-        if st.button("패턴성과", use_container_width=True):
-            st.session_state.menu = "성과"
-    with b4:
-        if st.button("패턴기준", use_container_width=True):
-            st.session_state.menu = "설명"
-    with b5:
         if st.button("최신데이터", use_container_width=True):
             st.cache_data.clear()
             st.rerun()
+    with b3:
+        if st.button("매매일지", use_container_width=True):
+            st.session_state.menu = "매매일지"
+            journal_dialog()
+    with b4:
+        if st.button("패턴성과", use_container_width=True):
+            st.session_state.menu = "성과"
+    with b5:
+        if st.button("패턴기준", use_container_width=True):
+            st.session_state.menu = "설명"
 
 st.divider()
 
