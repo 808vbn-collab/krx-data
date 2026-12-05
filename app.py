@@ -117,6 +117,10 @@ GITHUB_REPO = "krx-data"
 GITHUB_BRANCH = "main"
 GITHUB_JOURNAL_PATH = "data/journal.json"
 
+# --- 수수료, 세금 ---
+FEE_RATE = 0.00015  # 매매 수수료 0.015%
+TAX_RATE = 0.0018   # 거래세 0.18%, 매도 때만
+
 def get_github_token():
     try:
         t = st.secrets.get("GITHUB_TOKEN", "")
@@ -247,6 +251,19 @@ def fetch_today_price(code):
     except:
         return 0
     return 0
+
+@st.cache_data(ttl=600, show_spinner=False)
+def fetch_kospi():
+    try:
+        r = requests.get("https://polling.finance.naver.com/api/realtime?query=SERVICE_INDEX:KOSPI", headers={"User-Agent":"Mozilla/5.0"}, timeout=4)
+        d = r.json().get("datas", [])
+        if d:
+            nv = d[0].get("nv", 0) or 0
+            cr = d[0].get("cr", 0) or 0
+            return float(nv), float(cr)
+    except:
+        return 0, 0
+    return 0, 0
 
 result = load_json("result.json")
 hist = load_json("discovery_history.json") or []
@@ -432,6 +449,14 @@ if st.session_state.menu == "발굴":
         stocks = result.get("stocks", [])
         counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
         st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
+        kospi_price, kospi_cr = fetch_kospi()
+        if kospi_price > 0:
+            if kospi_cr <= -1.5:
+                st.markdown(f"<div style='background:#4a1a1a; border:1px solid #ff5555; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:15px;'>⚠ 오늘 코스피 {kospi_price:,.0f} ({kospi_cr:+.2f}%) 하락 중. 시장이 안 좋아서 신규 매수는 조심해.</div>", unsafe_allow_html=True)
+            elif kospi_cr <= -1.0:
+                st.markdown(f"<div style='background:#3a331a; border:1px solid #ffcc00; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:15px;'>코스피 {kospi_price:,.0f} ({kospi_cr:+.2f}%) 하락 중. 조금 조심해.</div>", unsafe_allow_html=True)
+            else:
+                st.markdown(f"<div style='font-size:14px; color:#a0a0a0; margin-bottom:10px;'>코스피 {kospi_price:,.0f} ({kospi_cr:+.2f}%)</div>", unsafe_allow_html=True)
         count_html = f'전체 · {len(stocks)}개&nbsp;&nbsp;(&nbsp;패턴1 · {counts["P1"]}개&nbsp;&nbsp;패턴2 · {counts["P2"]}개&nbsp;&nbsp;패턴3 · {counts["P3"]}개&nbsp;&nbsp;패턴4 · {counts["P4"]}개&nbsp;&nbsp;패턴5 · {counts["P5"]}개&nbsp;)'
         st.markdown(f'<div class="count-line">{count_html}</div>', unsafe_allow_html=True)
         if len(stocks) == 0:
@@ -561,10 +586,15 @@ elif st.session_state.menu == "매매일지":
             target_display = g["target_price"]
         else:
             target_display = int(avg_buy * 1.10) if avg_buy else 0
-        realized = 0
-        if g["sell_qty"] > 0:
+        # 수수료, 세금 뺀 실제 수익 계산
+        buy_fee_total = g["buy_amount"] * FEE_RATE
+        realized_net = 0
+        if g["sell_qty"] > 0 and g["buy_qty"] > 0:
             cost_sold = avg_buy * g["sell_qty"]
-            realized = g["sell_amount"] - cost_sold
+            buy_fee_sold = buy_fee_total * (g["sell_qty"] / g["buy_qty"])
+            sell_fee = g["sell_amount"] * FEE_RATE
+            sell_tax = g["sell_amount"] * TAX_RATE
+            realized_net = g["sell_amount"] - cost_sold - buy_fee_sold - sell_fee - sell_tax
         if remain > 0:
             cur_price = 0
             if result and result.get("stocks"):
@@ -575,19 +605,25 @@ elif st.session_state.menu == "매매일지":
             if not cur_price:
                 cur_price = fetch_today_price(code)
             if cur_price > 0 and avg_buy > 0:
-                unrealized = (cur_price - avg_buy) * remain
-                total_profit = realized + unrealized
+                cur_value = cur_price * remain
+                buy_fee_remain = buy_fee_total * (remain / g["buy_qty"]) if g["buy_qty"] > 0 else 0
+                sell_fee_remain = cur_value * FEE_RATE
+                sell_tax_remain = cur_value * TAX_RATE
+                unrealized_net = cur_value - (avg_buy * remain) - buy_fee_remain - sell_fee_remain - sell_tax_remain
+                total_profit = realized_net + unrealized_net
                 rate = (total_profit / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
                 rate_str = f"{rate:.1f}%"
                 profit_str = f"{int(total_profit):,}원"
             else:
-                rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
+                total_profit = realized_net
+                rate = (total_profit / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
                 rate_str = f"{rate:.1f}%"
-                profit_str = f"{int(realized):,}원"
+                profit_str = f"{int(total_profit):,}원"
         else:
-            rate = (realized / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
+            total_profit = realized_net
+            rate = (total_profit / g["buy_amount"] * 100) if g["buy_amount"] > 0 else 0
             rate_str = f"{rate:.1f}%"
-            profit_str = f"{int(realized):,}원"
+            profit_str = f"{int(total_profit):,}원"
         r_cols = st.columns(col_weights, gap="small", vertical_alignment="center")
         with r_cols[0]:
             st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px;'>{g['date']}</div>", unsafe_allow_html=True)
@@ -615,7 +651,7 @@ elif st.session_state.menu == "매매일지":
                 save_journal(st.session_state.journal)
                 st.rerun()
         st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
-    st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 보유중 종목은 오늘 종가 기준으로 수익금/수익율이 자동계산돼요. 분할 매수/매도는 같은 종목으로 자동 합쳐져요.")
+    st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 수익률, 수익금은 수수료 0.015%, 거래세 0.18%를 뺀 실제 수익이야. 보유중 종목은 오늘 종가 기준으로 자동계산돼요. 분할 매수/매도는 같은 종목으로 자동 합쳐져요.")
 
 elif st.session_state.menu == "성과":
     st.subheader("패턴성과 (26. 12. 1 ~ 오늘)")
