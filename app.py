@@ -341,7 +341,7 @@ def journal_dialog():
         j_date = st.date_input("날짜", datetime.date.today(), key="j_date")
     with nc:
         st.text_input("종목명(종목코드)", key="j_name", placeholder="예: 멀티캠퍼스 (067280)")
-    pc, sc = st.columns(2, gap="small")
+    pc, sc = st.columns([1.3, 0.7], gap="small")
     with pc:
         st.selectbox("해당패턴", PATTERN_OPTIONS, key="j_pattern")
     with sc:
