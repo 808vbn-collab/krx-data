@@ -134,7 +134,7 @@ def save_journal_to_github(journal):
         return False, "깃허브 아이디, 저장소 이름 안 바뀜"
     try:
         url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{GITHUB_JOURNAL_PATH}"
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.【entity-github¦canonical_name=github】+json"}
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
         sha = None
         r = requests.get(url, headers=headers, params={"ref": GITHUB_BRANCH}, timeout=10)
         if r.status_code == 200:
@@ -550,7 +550,7 @@ elif st.session_state.menu == "매매일지":
     headers = ["날짜", "종목", "패턴", "수량", "매수금", "손절가", "익절가", "수익률", "수익금", "메모", "삭제"]
     for hc, h in zip(h_cols, headers):
         with hc:
-            st.markdown(f"<div style='text-align:center; font-weight:700;'>{h}</div>", unsafe_allow_html=True)
+            st.markdown(f"<div style='text-align:center; display:flex; align-items:center; justify-content:center; min-height:32px; height:32px; font-weight:700;'>{h}</div>", unsafe_allow_html=True)
     st.markdown("<hr style='margin:2px 0;'>", unsafe_allow_html=True)
     for code, g in sorted_groups:
         avg_buy = g["buy_amount"] / g["buy_qty"] if g["buy_qty"] > 0 else 0
