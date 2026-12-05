@@ -101,9 +101,6 @@ div[data-testid="stFileUploader"] section button::after {
     display: block !important; visibility: visible !important;
 }
 div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !important; }
-div[data-testid="stDialog"] { width: 60% !important; max-width: 480px !important; }
-div[data-testid="stDialog"] > div { width: 100% !important; max-width: 480px !important; }
-div[data-testid="stDialog"] div[role="dialog"] { width: 480px !important; max-width: 60vw !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -118,8 +115,8 @@ GITHUB_BRANCH = "main"
 GITHUB_JOURNAL_PATH = "data/journal.json"
 
 # --- 수수료, 세금 ---
-FEE_RATE = 0.00015  # 매매 수수료 0.015%
-TAX_RATE = 0.0018   # 거래세 0.18%, 매도 때만
+FEE_RATE = 0.00015
+TAX_RATE = 0.0018
 
 def get_github_token():
     try:
@@ -425,7 +422,7 @@ def journal_dialog():
 
 @st.dialog("발굴 기록", width="large")
 def history_dialog():
-    st.caption("매일 발굴된 종목이 자동으로 쌓여. 최신이 제일 위에 있어.")
+    # 1번: 위 문구 지움
     seen = {}
     for source in [details, hist]:
         if isinstance(source, list):
@@ -445,6 +442,7 @@ def history_dialog():
                     code = entry.get("code", "")
                     if d and code:
                         seen[(d, code)] = {"date": d, "code": code, "name": entry.get("name",""), "pattern": entry.get("pattern",""), "pattern_name": entry.get("pattern_name",""), "score": entry.get("score", 0)}
+    # 4번: 12-04 포함 - result.json에 있는 오늘 발굴분을 무조건 합침. history 파일에 없어도 뜸
     if result and result.get("stocks"):
         d = result.get("date", "")
         for s in result["stocks"]:
@@ -467,9 +465,10 @@ def history_dialog():
                 if idx >= len(group):
                     continue
                 it = group[idx]
-                pat_full = f"{it['pattern']} · {it['pattern_name']}" if it.get("pattern_name") else it["pattern"]
+                # 2번: 카드 안에 날짜 안 넣음. 위에 큰 날짜만 있음
+                # 3번: 한 줄로 - 이름(코드) + 패턴 + 점수, 줄바꿈 안 되게 nowrap, 카드 넓게
                 with cols[j]:
-                    st.markdown(f"<div style='border:1px solid #3a3a3a; border-radius:10px; padding:12px 12px; margin-bottom:10px; background:transparent;'><div style='font-size:13px; color:#a0a0a0; margin-bottom:4px;'>{it['date']}</div><div style='font-size:16px; font-weight:700; margin-bottom:6px;'>{it['name']} ({it['code']})</div><div style='font-size:14px; margin-bottom:4px;'>{pat_full}</div><div style='font-size:14px; color:#ffcc00; font-weight:600;'>{it['score']}점</div></div>", unsafe_allow_html=True)
+                    st.markdown(f"<div style='border:1px solid #3a3a3a; border-radius:10px; padding:13px 14px; margin-bottom:10px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px;'><span style='font-size:15px; font-weight:700; white-space:nowrap;'>{it['name']} ({it['code']})</span><span style='font-size:15px; white-space:nowrap;'>{it['pattern']}</span><span style='font-size:15px; color:#ffcc00; font-weight:600; white-space:nowrap;'>{it['score']}점</span></div>", unsafe_allow_html=True)
         st.divider()
     if st.button("닫기", use_container_width=True):
         st.rerun()
@@ -714,7 +713,6 @@ elif st.session_state.menu == "매매일지":
             target_display = g["target_price"]
         else:
             target_display = int(avg_buy * 1.10) if avg_buy else 0
-        # 수수료, 세금 뺀 실제 수익 계산
         buy_fee_total = g["buy_amount"] * FEE_RATE
         realized_net = 0
         if g["sell_qty"] > 0 and g["buy_qty"] > 0:
@@ -782,11 +780,18 @@ elif st.session_state.menu == "매매일지":
     st.caption(f"현재 {len(st.session_state.journal)}개 기록 저장됨. 수익률, 수익금은 수수료 0.015%, 거래세 0.18%를 뺀 실제 수익이야. 보유중 종목은 오늘 종가 기준으로 자동계산돼요. 분할 매수/매도는 같은 종목으로 자동 합쳐져요.")
 
 elif st.session_state.menu == "성과":
-    st.subheader("패턴성과 (26. 12. 1 ~ 오늘)")
+    # 5번: 제목이랑 버튼 같은 줄, 5칸 띄움
+    hdr1, hdr_gap, hdr2 = st.columns([2.9, 0.2, 1.0], vertical_alignment="center", gap="small")
+    with hdr1:
+        st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴성과 (26. 12. 1 ~ 오늘)</h3>', unsafe_allow_html=True)
+    with hdr_gap:
+        st.markdown("&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;", unsafe_allow_html=True)
+    with hdr2:
+        if st.button("발굴기록보기", use_container_width=True):
+            history_dialog()
     st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
-    st.caption("1일 = 발굴 다음 거래일 종가 기준 평균 수익률. 오늘 발굴된 건 내일 종가가 들어와야 뜰 거야.")
-    if st.button("📋 발굴 기록 보기", use_container_width=False):
-        history_dialog()
+    # 6번: 문구 수정
+    st.caption("1일 = 발굴 다음 거래일 종가 기준 평균 수익률. 오늘 발굴된 건 내일 종가가 들어와야 뜸.")
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
     price_map = {}
     discoveries = []
@@ -870,7 +875,6 @@ elif st.session_state.menu == "성과":
                 one_day = "-"
                 note = "데이터 쌓이는 중"
             rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "1일":one_day, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":note})
-        # 패턴성과 표: 분류줄 가운데, 숫자칸 가운데, 1일~최고 동일 넓이, 비고에 남는 넓이
         st.markdown("""
         <style>
         .perf-table { width:100%; border-collapse: collapse; font-size:14px; }
