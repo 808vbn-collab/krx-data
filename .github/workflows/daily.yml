@@ -1,31 +1,35 @@
 name: Daily KRX Pattern
 on:
   schedule:
-    - cron: '40 7 * * 1-5'
-    - cron: '55 7 * * 1-5'
+    - cron: '10 8 * * 1-5'
   workflow_dispatch:
-permissions:
-  contents: write
+    inputs:
+      date:
+        description: '복구할 날짜 (예: 2026-12-04, 비우면 오늘)'
+        required: false
+        default: ''
+        type: string
 jobs:
   run:
     runs-on: ubuntu-latest
-    env:
-      TZ: Asia/Seoul
+    timeout-minutes: 30
     steps:
-      - name: 코드 가져오기
-        uses: actions/checkout@v4
-      - name: 파이썬 설치
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: 라이브러리 설치
-        run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt
       - name: 패턴 분석 실행
-        run: python analyze_patterns.py
+        run: |
+          if [ -n "${{ inputs.date }}" ]; then
+            python analyze_patterns.py --date ${{ inputs.date }}
+          else
+            python analyze_patterns.py
+          fi
       - name: 결과 저장
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add data/
-          git diff --cached --quiet || git commit -m "auto: $(date +'%Y-%m-%d %H:%M') KST"
+          git commit -m "패턴 결과 저장" || echo "바뀐 거 없음"
           git push
