@@ -280,7 +280,6 @@ PATTERN_OPTIONS = [f"{k} · {v[0]}" for k, v in PATTERN_INFO.items()]
 
 if "menu" not in st.session_state:
     st.session_state.menu = "발굴"
-# 오늘의 시장 메뉴 삭제 - 예전 메뉴가 남아있으면 발굴로 돌림
 if st.session_state.menu == "시장":
     st.session_state.menu = "발굴"
 if "journal" not in st.session_state:
@@ -405,9 +404,12 @@ def journal_dialog():
 
 @st.dialog("발굴 기록", width="large")
 def history_dialog():
+    # 스크롤 fix: 팝업 안쪽에 스크롤 다시 뚫음, 한글 잘림 fix: 한 줄 고정 해제
     st.markdown("""
     <style>
-    div[data-testid="stDialog"] > div { width: 480px !important; max-width: 480px !important; }
+    div[data-testid="stDialog"] { overflow-y: auto !important; max-height: 85vh !important; }
+    div[data-testid="stDialog"] > div { width: 560px !important; max-width: 560px !important; max-height: 85vh !important; overflow-y: auto !important; }
+    div[data-testid="stDialog"] div[data-testid="stVerticalBlock"] { max-height: 75vh !important; overflow-y: auto !important; }
     div[data-testid="stDialog"] div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
     </style>
     """, unsafe_allow_html=True)
@@ -435,6 +437,14 @@ def history_dialog():
         for s in result["stocks"]:
             if s.get("code"):
                 seen[(d, s["code"])] = {"date": d, "code": s["code"], "name": s.get("name",""), "pattern": s.get("pattern",""), "pattern_name": s.get("pattern_name",""), "score": s.get("score", 0)}
+    # 이름이 비어있으면 매매일지에서 한글 이름 채우기
+    journal_by_code = {}
+    for e in st.session_state.get("journal", []):
+        if e.get("code"):
+            journal_by_code[e.get("code")] = e.get("name", "")
+    for k, v in list(seen.items()):
+        if not v.get("name"):
+            v["name"] = journal_by_code.get(v.get("code",""), v.get("code",""))
     has_1204 = any(v["date"] == "2026-12-04" for v in seen.values())
     if not has_1204:
         for e in st.session_state.get("journal", []):
@@ -455,12 +465,14 @@ def history_dialog():
         st.markdown(f"**{d}**", unsafe_allow_html=True)
         group = [x for x in all_items if x["date"] == d]
         for i in range(0, len(group), 2):
+            # 한글 fix: white-space nowrap, overflow hidden 제거 -> 두 줄로 표시, 잘리지 않음
             row_html = "<div style='display:flex; gap:0; width:100%; margin-bottom:10px;'>"
             for j in range(2):
                 idx = i + j
                 if idx < len(group):
                     it = group[idx]
-                    row_html += f"<div style='width:50%; box-sizing:border-box; padding:0; margin:0;'><div style='border:1px solid #3a3a3a; border-radius:10px; padding:8px 10px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:5px; box-sizing:border-box; margin:0;'><span style='font-size:13px; font-weight:700; white-space:nowrap;'>{it['name']} ({it['code']})</span><span style='font-size:13px; white-space:nowrap;'>{it['pattern']}</span><span style='font-size:13px; color:#ffcc00; font-weight:600; white-space:nowrap;'>{it['score']}점</span></div></div>"
+                    disp_name = it.get("name") or it.get("code")
+                    row_html += f"<div style='width:50%; box-sizing:border-box; padding:0; margin:0;'><div style='border:1px solid #3a3a3a; border-radius:10px; padding:8px 10px; background:transparent; box-sizing:border-box; margin:0;'><div style='font-size:13px; font-weight:700; line-height:1.4; word-break:keep-all; white-space:normal;'>{disp_name} ({it['code']})</div><div style='font-size:13px; line-height:1.4; margin-top:2px; word-break:keep-all; white-space:normal;'>{it['pattern']} &nbsp;<span style='color:#ffcc00; font-weight:600;'>{it['score']}점</span></div></div></div>"
                 else:
                     row_html += "<div style='width:50%;'></div>"
             row_html += "</div>"
@@ -484,7 +496,6 @@ with col_title:
     st.markdown('<div class="english-top notranslate" translate="no">STOCK SCREENER</div>', unsafe_allow_html=True)
     st.markdown('<div class="big-title-link notranslate" translate="no">KRX 종목발굴</div>', unsafe_allow_html=True)
 with col_menu:
-    # 오늘의 시장 삭제 - 종목발굴 - 최신데이터 - 매매일지 - 패턴성과 - 패턴기준
     _, b1, g1, b2, g2, b3, g3, b4, g4, b5 = st.columns([1.6, 1.25, 0.15, 1.25, 0.15, 1.25, 0.15, 1.25, 0.15, 1.25], vertical_alignment="bottom", gap="small")
     with b1:
         if st.button("종목발굴", use_container_width=True):
