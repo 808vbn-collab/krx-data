@@ -25,8 +25,8 @@ div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !im
 hr { margin: 2px 0 !important; }
 div[data-testid="stDivider"] { margin: 6px 0 6px 0 !important; padding: 0 !important; }
 div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
-.【entity-yahoo¦canonical_name=Yahoo】-inline { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 24px !important; min-height: 24px !important; padding: 1px 8px !important; font-size: 12px !important; border: 1px solid #555 !important; border-radius: 6px !important; color: white !important; background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important; }
-.【entity-yahoo¦canonical_name=Yahoo】-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
+.naver-inline { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 24px !important; min-height: 24px !important; padding: 1px 8px !important; font-size: 12px !important; border: 1px solid #555 !important; border-radius: 6px !important; color: white !important; background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important; }
+.naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 16px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 20px 14px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div > div { overflow: visible !important; }
@@ -490,15 +490,22 @@ def render_history_inline():
     for d in dates_sorted:
         group = [x for x in all_items if x["date"] == d]
         st.markdown(f"**{d} ({len(group)}개)**")
-        for it in group:
-            disp_name = it.get("name") or it.get("code")
-            st.markdown(
-                f'<div class="notranslate" translate="no" style="border:1px solid #3a3a3a; border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:12px; white-space:nowrap; overflow:visible; background:transparent;">'
-                f'<span style="font-size:14px; font-weight:700; white-space:nowrap;">{disp_name} ({it["code"]})</span>'
-                f'<span style="font-size:14px; white-space:nowrap;">{it["pattern"]} &nbsp;<span style="color:#ffcc00; font-weight:600;">{it["score"]}점</span></span>'
-                f'</div>',
-                unsafe_allow_html=True
-            )
+        for i in range(0, len(group), 2):
+            cols = st.columns(2, gap="small")
+            for j in range(2):
+                idx = i + j
+                if idx >= len(group):
+                    continue
+                it = group[idx]
+                with cols[j]:
+                    disp_name = it.get("name") or it.get("code")
+                    st.markdown(
+                        f'<div class="notranslate" translate="no" style="border:1px solid #3a3a3a; border-radius:10px; padding:12px 12px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; white-space:nowrap; overflow:hidden; background:transparent; min-height:44px;">'
+                        f'<span style="font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{disp_name} ({it["code"]})</span>'
+                        f'<span style="font-size:14px; white-space:nowrap; display:flex; align-items:center; gap:8px;"><span>{it["pattern"]} &nbsp;<span style="color:#ffcc00; font-weight:600;">{it["score"]}점</span></span><a href="https://finance.naver.com/item/main.naver?code={it["code"]}" target="_blank" class="naver-inline" style="margin-left:2px !important;">NAVER</a></span>'
+                        f'</div>',
+                        unsafe_allow_html=True
+                    )
         st.divider()
 
 try:
@@ -572,8 +579,7 @@ if st.session_state.menu == "발굴":
                             hc1, hc2 = st.columns([2.8, 1.2], gap="small", vertical_alignment="center")
                             with hc1:
                                 mark = " · KOSPI200" if s.get("is_kospi200") else ""
-                                sym = yahoo_symbol(s['code'])
-                                st.markdown(f"<div style='display:flex; align-items:center; gap:0px; flex-wrap:nowrap;'><span style='font-weight:700; white-space:nowrap;'>{s['name']} ({s['code']}){mark}</span><a href=\"https://finance.yahoo.com/quote/{sym}\" target=\"_blank\" class=\"yahoo-inline\">YAHOO</a></div>", unsafe_allow_html=True)
+                                st.markdown(f"<div style='display:flex; align-items:center; gap:0px; flex-wrap:nowrap;'><span style='font-weight:700; white-space:nowrap;'>{s['name']} ({s['code']}){mark}</span><a href=\"https://finance.naver.com/item/main.naver?code={s['code']}\" target=\"_blank\" class=\"naver-inline\">NAVER</a></div>", unsafe_allow_html=True)
                             with hc2:
                                 w1, w2, w3 = st.columns([0.15, 0.7, 0.15], gap="small")
                                 with w2:
@@ -845,7 +851,7 @@ elif st.session_state.menu == "성과":
     if st.session_state.show_history:
         st.divider()
         st.markdown("### 발굴 기록")
-        st.caption("최신 날짜가 위에 떠. 페이지 스크롤로 그대로 내려가면 돼. 한 줄에 종목명 (코드) 패턴 점수야. 한글 이름은 야후에서 가져와.")
+        st.caption("최신 날짜가 위에 떠. 한 줄에 2개씩, 한 카드에 종목명 (코드) 패턴 점수 NAVER야.")
         render_history_inline()
 
 else:
