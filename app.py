@@ -247,6 +247,19 @@ def fetch_today_price(code):
         return 0
     return 0
 
+@st.cache_data(ttl=86400, show_spinner=False)
+def fetch_stock_name(code):
+    try:
+        r = requests.get(f"https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:{code}", headers={"User-Agent":"Mozilla/5.0"}, timeout=3)
+        d = r.json().get("datas", [])
+        if d:
+            nm = d[0].get("nm", "") or ""
+            if nm:
+                return nm
+    except:
+        return ""
+    return ""
+
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_kospi():
     try:
@@ -304,6 +317,8 @@ if "prev_buy_for_sl" not in st.session_state:
     st.session_state.prev_buy_for_sl = 0
 if "show_pattern_detail" not in st.session_state:
     st.session_state.show_pattern_detail = False
+if "show_history" not in st.session_state:
+    st.session_state.show_history = False
 
 if st.session_state.get("clear_after_add"):
     for k in ["j_name","j_code","buy_price","buy_qty","sell_price","sell_qty","j_memo","j_date","stop_loss","target_price","prev_buy_for_sl"]:
@@ -402,18 +417,26 @@ def journal_dialog():
             st.session_state.menu = "매매일지"
             st.rerun()
 
-@st.dialog("발굴 기록", width="large")
-def history_dialog():
-    # 스크롤 fix: 팝업 안쪽에 스크롤 다시 뚫음, 한글 잘림 fix: 한 줄 고정 해제
-    st.markdown("""
-    <style>
-    div[data-testid="stDialog"] { overflow-y: auto !important; max-height: 85vh !important; }
-    div[data-testid="stDialog"] > div { width: 560px !important; max-width: 560px !important; max-height: 85vh !important; overflow-y: auto !important; }
-    div[data-testid="stDialog"] div[data-testid="stVerticalBlock"] { max-height: 75vh !important; overflow-y: auto !important; }
-    div[data-testid="stDialog"] div[data-testid="stHorizontalBlock"] { gap: 0px !important; }
-    </style>
-    """, unsafe_allow_html=True)
+def render_history_inline():
+    # 팝업 아님 - 페이지 안에 바로 보여서 스크롤은 페이지 스크롤 그대로, 한글은 기본 글자 그대로
     seen = {}
+    def _add_one(d, code, name, pat, score):
+        if not d or not code:
+            return
+        code = str(code).strip()
+        name = (name or "").strip()
+        # 이름이 비어있으면 네이버에서 한글 이름 다시 가져오기
+        if not name:
+            name = fetch_stock_name(code) or ""
+        if not name:
+            # 매매일지에서 찾기
+            for e in st.session_state.get("journal", []):
+                if str(e.get("code","")).strip() == code and e.get("name"):
+                    name = e.get("name")
+                    break
+        if not name:
+            name = code
+        seen[(d, code)] = {"date": d, "code": code, "name": name, "pattern": pat or "", "score": score or 0}
     for source in [details, hist]:
         if isinstance(source, list):
             for entry in source:
@@ -423,28 +446,17 @@ def history_dialog():
                 stocks_list = entry.get("stocks") or entry.get("items") or []
                 if stocks_list and isinstance(stocks_list, list):
                     for s in stocks_list:
-                        if not isinstance(s, dict):
-                            continue
-                        code = s.get("code", "")
-                        if d and code:
-                            seen[(d, code)] = {"date": d, "code": code, "name": s.get("name",""), "pattern": s.get("pattern",""), "pattern_name": s.get("pattern_name",""), "score": s.get("score", 0)}
+                        if isinstance(s, str):
+                            _add_one(d, s, "", "", 0)
+                        elif isinstance(s, dict):
+                            _add_one(d, s.get("code",""), s.get("name","") or s.get("stock_name","") or s.get("종목명",""), s.get("pattern",""), s.get("score", 0))
                 elif "code" in entry:
-                    code = entry.get("code", "")
-                    if d and code:
-                        seen[(d, code)] = {"date": d, "code": code, "name": entry.get("name",""), "pattern": entry.get("pattern",""), "pattern_name": entry.get("pattern_name",""), "score": entry.get("score", 0)}
+                    _add_one(d, entry.get("code",""), entry.get("name","") or entry.get("stock_name",""), entry.get("pattern",""), entry.get("score", 0))
     if result and result.get("stocks"):
         d = result.get("date", "")
         for s in result["stocks"]:
             if s.get("code"):
-                seen[(d, s["code"])] = {"date": d, "code": s["code"], "name": s.get("name",""), "pattern": s.get("pattern",""), "pattern_name": s.get("pattern_name",""), "score": s.get("score", 0)}
-    # 이름이 비어있으면 매매일지에서 한글 이름 채우기
-    journal_by_code = {}
-    for e in st.session_state.get("journal", []):
-        if e.get("code"):
-            journal_by_code[e.get("code")] = e.get("name", "")
-    for k, v in list(seen.items()):
-        if not v.get("name"):
-            v["name"] = journal_by_code.get(v.get("code",""), v.get("code",""))
+                _add_one(d, s["code"], s.get("name",""), s.get("pattern",""), s.get("score", 0))
     has_1204 = any(v["date"] == "2026-12-04" for v in seen.values())
     if not has_1204:
         for e in st.session_state.get("journal", []):
@@ -453,33 +465,27 @@ def history_dialog():
                 if code and ("2026-12-04", code) not in seen:
                     pat = e.get("pattern", "")
                     sc = e.get("pattern_score", PATTERN_INFO.get(pat, ("", 0))[1])
-                    seen[("2026-12-04", code)] = {"date": "2026-12-04", "code": code, "name": e.get("name",""), "pattern": pat, "pattern_name": PATTERN_INFO.get(pat, ("", 0))[0], "score": sc}
+                    _add_one("2026-12-04", code, e.get("name",""), pat, sc)
     if not seen:
         st.write("아직 기록이 없어요.")
-        if st.button("닫기", use_container_width=True):
-            st.rerun()
         return
     all_items = sorted(seen.values(), key=lambda x: x["date"], reverse=True)
     dates_sorted = sorted(set(x["date"] for x in all_items), reverse=True)
     for d in dates_sorted:
-        st.markdown(f"**{d}**", unsafe_allow_html=True)
+        st.markdown(f"**{d}**")
         group = [x for x in all_items if x["date"] == d]
         for i in range(0, len(group), 2):
-            # 한글 fix: white-space nowrap, overflow hidden 제거 -> 두 줄로 표시, 잘리지 않음
-            row_html = "<div style='display:flex; gap:0; width:100%; margin-bottom:10px;'>"
+            cols = st.columns(2, gap="small")
             for j in range(2):
                 idx = i + j
-                if idx < len(group):
-                    it = group[idx]
-                    disp_name = it.get("name") or it.get("code")
-                    row_html += f"<div style='width:50%; box-sizing:border-box; padding:0; margin:0;'><div style='border:1px solid #3a3a3a; border-radius:10px; padding:8px 10px; background:transparent; box-sizing:border-box; margin:0;'><div style='font-size:13px; font-weight:700; line-height:1.4; word-break:keep-all; white-space:normal;'>{disp_name} ({it['code']})</div><div style='font-size:13px; line-height:1.4; margin-top:2px; word-break:keep-all; white-space:normal;'>{it['pattern']} &nbsp;<span style='color:#ffcc00; font-weight:600;'>{it['score']}점</span></div></div></div>"
-                else:
-                    row_html += "<div style='width:50%;'></div>"
-            row_html += "</div>"
-            st.markdown(row_html, unsafe_allow_html=True)
+                if idx >= len(group):
+                    continue
+                it = group[idx]
+                with cols[j]:
+                    with st.container(border=True):
+                        st.markdown(f"**{it['name']} ({it['code']})**")
+                        st.markdown(f"{it['pattern']} · {it['score']}점")
         st.divider()
-    if st.button("닫기", use_container_width=True):
-        st.rerun()
 
 try:
     qp = st.query_params
@@ -735,8 +741,10 @@ elif st.session_state.menu == "성과":
     with hdr1:
         st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴성과 (26. 12. 1 ~ 오늘)</h3>', unsafe_allow_html=True)
     with hdr2:
-        if st.button("발굴기록보기", use_container_width=True):
-            history_dialog()
+        btn_label = "발굴기록 접기" if st.session_state.show_history else "발굴기록보기"
+        if st.button(btn_label, use_container_width=True):
+            st.session_state.show_history = not st.session_state.show_history
+            st.rerun()
     st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
     st.caption("1일 = 발굴 다음 거래일 종가 기준 평균 수익률. 오늘 발굴된 건 내일 종가가 들어와야 뜸.")
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
@@ -751,6 +759,8 @@ elif st.session_state.menu == "성과":
                 stocks_list = entry.get("stocks") or entry.get("items") or []
                 if stocks_list and isinstance(stocks_list, list):
                     for s in stocks_list:
+                        if isinstance(s, str):
+                            continue
                         if not isinstance(s, dict):
                             continue
                         code = s.get("code", "")
@@ -856,6 +866,11 @@ elif st.session_state.menu == "성과":
             perf_html += "</tr>"
         perf_html += "</tbody></table>"
         st.markdown(perf_html, unsafe_allow_html=True)
+    if st.session_state.show_history:
+        st.divider()
+        st.markdown("### 발굴 기록")
+        st.caption("최신 날짜가 위에 떠. 페이지 스크롤로 그대로 내려가면 돼.")
+        render_history_inline()
 
 else:
     t1, t2, t3 = st.columns([1.4, 1.8, 4.8], vertical_alignment="center", gap="medium")
