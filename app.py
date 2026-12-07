@@ -5,7 +5,6 @@ import pandas as pd
 st.set_page_config(page_title="KRX 종목발굴", layout="wide")
 st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 
-# --- 디자인 ---
 st.markdown("""
 <style>
 .english-top { font-size:13px !important; letter-spacing:3px; color:#a0a0a0; margin:0 0 8px 0 !important; padding-left:12px !important; }
@@ -15,16 +14,8 @@ st.markdown("""
 .count-line { font-size:16px; margin:10px 0 44px 0 !important; }
 .date-text { font-size:18px; font-weight:600; white-space:nowrap; margin-top:10px !important; margin-bottom:14px !important; padding-top:0 !important; }
 .footer { text-align:center; color:#888; font-size:13px; margin-top:40px; }
-div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] {
-    background: transparent !important;
-}
-.stock-card {
-    background: transparent !important;
-    border: 1px solid #3a3a3a;
-    border-radius: 12px;
-    padding: 14px 14px 20px 14px;
-    margin-bottom: 16px;
-}
+div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] { background: transparent !important; }
+.stock-card { background: transparent !important; border: 1px solid #3a3a3a; border-radius: 12px; padding: 14px 14px 20px 14px; margin-bottom: 16px; }
 .card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:10px !important; padding-bottom:0; }
 .card-pattern-row { margin-top:0 !important; margin-bottom:14px !important; line-height:1.7 !important; font-size:15px !important; font-weight:500; }
 .card-reason { margin-top:2px !important; margin-bottom:14px !important; line-height:1.6 !important; color:#d0d0d0; font-size:13px; font-weight:400; }
@@ -34,72 +25,27 @@ div[data-testid="column"] { padding-left: 1px !important; padding-right: 1px !im
 hr { margin: 2px 0 !important; }
 div[data-testid="stDivider"] { margin: 6px 0 6px 0 !important; padding: 0 !important; }
 div[data-testid="stVerticalBlock"] { gap: 0.2rem !important; }
-.naver-inline {
-    display: inline-flex !important; align-items: center !important; justify-content: center !important;
-    height: 24px !important; min-height: 24px !important; padding: 1px 8px !important; font-size: 12px !important;
-    border: 1px solid #555 !important; border-radius: 6px !important; color: white !important;
-    background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important;
-}
-.naver-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
+.【entity-yahoo¦canonical_name=Yahoo】-inline { display: inline-flex !important; align-items: center !important; justify-content: center !important; height: 24px !important; min-height: 24px !important; padding: 1px 8px !important; font-size: 12px !important; border: 1px solid #555 !important; border-radius: 6px !important; color: white !important; background: transparent !important; text-decoration: none !important; white-space: nowrap !important; margin-left: 12px !important; }
+.【entity-yahoo¦canonical_name=Yahoo】-inline:hover { border-color: #ffcc00 !important; color: #ffcc00 !important; text-decoration: none !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] { border: 1px solid #3a3a3a !important; border-radius: 12px !important; background: transparent !important; margin-bottom: 16px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div { background: transparent !important; padding: 14px 14px 20px 14px !important; overflow: visible !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] > div > div { overflow: visible !important; }
-div[data-testid="stVerticalBlockBorderWrapper"] button,
-div[data-testid="stVerticalBlockBorderWrapper"] div button,
-div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button,
-div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stBaseButton-secondary"],
-div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stBaseButton-primary"],
-div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stBaseButton-secondary"],
-div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stBaseButton-primary"] {
-    height: 21px !important; min-height: 21px !important; max-height: 21px !important;
-    padding-top: 0px !important; padding-bottom: 0px !important; padding-left: 6px !important; padding-right: 6px !important;
-    font-size: 12px !important; line-height: 21px !important; white-space: nowrap !important;
-    box-sizing: border-box !important; margin: 0 !important;
-}
-div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"],
-div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContainer"] {
-    height: 21px !important; min-height: 21px !important; max-height: 21px !important;
-    margin: 0 !important; padding: 0 !important;
-}
-.small-record-btn button {
-    height: 19px !important; min-height: 19px !important; padding: 0 8px !important;
-    font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important;
-}
+div[data-testid="stVerticalBlockBorderWrapper"] button, div[data-testid="stVerticalBlockBorderWrapper"] div button, div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button, div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stBaseButton-secondary"], div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stBaseButton-primary"], div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stBaseButton-secondary"], div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stBaseButton-primary"] { height: 21px !important; min-height: 21px !important; max-height: 21px !important; padding-top: 0px !important; padding-bottom: 0px !important; padding-left: 6px !important; padding-right: 6px !important; font-size: 12px !important; line-height: 21px !important; white-space: nowrap !important; box-sizing: border-box !important; margin: 0 !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"], div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContainer"] { height: 21px !important; min-height: 21px !important; max-height: 21px !important; margin: 0 !important; padding: 0 !important; }
+.small-record-btn button { height: 19px !important; min-height: 19px !important; padding: 0 8px !important; font-size: 11px !important; line-height: 1 !important; white-space: nowrap !important; }
 div[data-testid="stFileUploader"] { width: 100% !important; }
 div[data-testid="stFileUploader"] label { display: none !important; }
 div[data-testid="stFileUploader"] small { display: none !important; }
 div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
 div[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; }
 div[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] { display: none !important; }
-div[data-testid="stFileUploader"] section {
-    background: #262730 !important;
-    border: 1px solid #555 !important;
-    border-radius: 8px !important;
-    padding: 0 !important; min-height: 38px !important; height: 38px !important;
-    display: flex !important; justify-content: center !important; align-items: center !important;
-    position: relative !important; overflow: hidden !important;
-}
+div[data-testid="stFileUploader"] section { background: #262730 !important; border: 1px solid #555 !important; border-radius: 8px !important; padding: 0 !important; min-height: 38px !important; height: 38px !important; display: flex !important; justify-content: center !important; align-items: center !important; position: relative !important; overflow: hidden !important; }
 div[data-testid="stFileUploader"] section > div { width: 100% !important; display: flex !important; justify-content: center !important; align-items: center !important; }
 div[data-testid="stFileUploader"] section > div > div { width: 100% !important; display: flex !important; justify-content: center !important; }
 div[data-testid="stFileUploader"] section p, div[data-testid="stFileUploader"] section svg { display: none !important; }
-div[data-testid="stFileUploader"] section button {
-    width: 100% !important; height: 36px !important; min-height: 36px !important;
-    background: #262730 !important; border: none !important;
-    color: transparent !important; font-size: 0 !important;
-    display: flex !important; justify-content: center !important; align-items: center !important;
-    position: relative !important; overflow: visible !important;
-}
+div[data-testid="stFileUploader"] section button { width: 100% !important; height: 36px !important; min-height: 36px !important; background: #262730 !important; border: none !important; color: transparent !important; font-size: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important; position: relative !important; overflow: visible !important; }
 div[data-testid="stFileUploader"] section button span { display: none !important; }
-div[data-testid="stFileUploader"] section button::after {
-    content: "매매일지 업로드";
-    color: #FFCC00 !important;
-    font-size: 14px !important; font-weight: 600 !important;
-    position: absolute !important; left: 50% !important; top: 50% !important;
-    transform: translate(-50%, -50%) !important;
-    white-space: nowrap !important;
-    pointer-events: none !important;
-    display: block !important; visibility: visible !important;
-}
+div[data-testid="stFileUploader"] section button::after { content: "매매일지 업로드"; color: #FFCC00 !important; font-size: 14px !important; font-weight: 600 !important; position: absolute !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) !important; white-space: nowrap !important; pointer-events: none !important; display: block !important; visibility: visible !important; }
 div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !important; }
 </style>
 """, unsafe_allow_html=True)
@@ -107,14 +53,13 @@ div[data-testid="stFileUploader"] section button:hover::after { color: #FFFFFF !
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 JOURNAL_PATH = os.path.join(DATA_DIR, "journal.json")
-
 GITHUB_OWNER = "808vbn-collab"
 GITHUB_REPO = "krx-data"
 GITHUB_BRANCH = "main"
 GITHUB_JOURNAL_PATH = "data/journal.json"
-
 FEE_RATE = 0.00015
 TAX_RATE = 0.0018
+YAHOO_HEADERS = {"User-Agent": "Mozilla/5.0"}
 
 def get_github_token():
     try:
@@ -129,8 +74,6 @@ def save_journal_to_github(journal):
     token = get_github_token()
     if not token:
         return False, "토큰 없음"
-    if GITHUB_OWNER.startswith("여기에"):
-        return False, "깃허브 아이디, 저장소 이름 안 바뀜"
     try:
         url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{GITHUB_JOURNAL_PATH}"
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
@@ -157,7 +100,20 @@ def save_journal_to_github(journal):
     except Exception as e:
         return False, str(e)
 
+def load_json_from_github(name):
+    try:
+        url = f"https://raw.githubusercontent.com/{GITHUB_OWNER}/{GITHUB_REPO}/{GITHUB_BRANCH}/data/{name}"
+        r = requests.get(url, timeout=8)
+        if r.status_code == 200:
+            return r.json()
+    except:
+        pass
+    return None
+
 def load_json(name):
+    g = load_json_from_github(name)
+    if g is not None:
+        return g
     p = os.path.join(DATA_DIR, name)
     if os.path.exists(p):
         try:
@@ -187,19 +143,15 @@ def load_readme_section4():
                 lines = sec.splitlines()
                 lines = [l for l in lines if "4. 패턴 및 배점 기준" not in l]
                 sec = "\n".join(lines).strip()
-                for bad in [
-                    "패턴기준 버튼 안에 있는 패턴 1~5 내용. 이게 제일 중요해. 이건 네 규칙이니까.",
-                    "이게 제일 중요해.",
-                    "이건 네 규칙이니까.",
-                    "이건 네 규칙",
-                ]:
-                    sec = sec.replace(bad, "")
                 return sec
             except:
                 return None
     return None
 
 def load_journal():
+    g = load_json_from_github("journal.json")
+    if isinstance(g, list):
+        return g
     if os.path.exists(JOURNAL_PATH):
         try:
             with open(JOURNAL_PATH, encoding="utf-8") as f:
@@ -235,27 +187,121 @@ def parse_name_code(text):
         return name, code
     return text, ""
 
+def has_hangul(s):
+    return any("\uac00" <= c <= "\ud7a3" for c in (s or ""))
+
+# --- 야후만 사용: 가격, 한글 이름, 코스피 전부 야후 ---
+_ticker_cache = {}
+
+def yahoo_symbol(code):
+    code = str(code).strip().zfill(6)
+    if code in _ticker_cache:
+        return _ticker_cache[code]
+    for suffix in [".KS", ".KQ"]:
+        try:
+            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{code}{suffix}?range=1d&interval=1d"
+            r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
+            j = r.json()
+            if j.get("chart", {}).get("result"):
+                sym = f"{code}{suffix}"
+                _ticker_cache[code] = sym
+                return sym
+        except:
+            continue
+    sym = f"{code}.KS"
+    _ticker_cache[code] = sym
+    return sym
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def fetch_korean_name(code):
+    try:
+        sym = yahoo_symbol(code)
+        url = f"https://query1.finance.yahoo.com/v6/finance/quote?symbols={sym}&lang=ko-KR"
+        r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
+        j = r.json()
+        res = j.get("quoteResponse", {}).get("result", [])
+        if res:
+            nm = res[0].get("shortName") or res[0].get("longName") or res[0].get("displayName") or ""
+            if nm:
+                return nm
+    except:
+        return ""
+    return ""
+
+def enrich_korean_name(code, name):
+    name = (name or "").strip()
+    if name and has_hangul(name):
+        return name
+    kr = fetch_korean_name(code) if code else ""
+    if kr:
+        return kr
+    return name if name else code
+
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_today_price(code):
     try:
-        r = requests.get(f"https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:{code}", headers={"User-Agent":"Mozilla/5.0"}, timeout=4)
-        d = r.json().get("datas", [])
-        if d:
-            nv = d[0].get("nv", 0) or 0
-            return int(nv)
+        sym = yahoo_symbol(code)
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=5d&interval=1d"
+        r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
+        j = r.json()
+        result = j.get("chart", {}).get("result", [])
+        if result:
+            meta = result[0].get("meta", {})
+            price = meta.get("regularMarketPrice") or meta.get("previousClose") or 0
+            if price:
+                return int(price)
+            closes = result[0].get("indicators", {}).get("quote", [{}])[0].get("close", [])
+            closes = [c for c in closes if c is not None]
+            if closes:
+                return int(closes[-1])
     except:
         return 0
     return 0
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_close_on_date(code, date_str):
+    try:
+        sym = yahoo_symbol(code)
+        d = datetime.datetime.strptime(date_str, "%Y-%m-%d")
+        p1 = int((d - datetime.timedelta(hours=9)).timestamp())
+        p2 = int((d + datetime.timedelta(days=1) - datetime.timedelta(hours=9)).timestamp())
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?period1={p1}&period2={p2}&interval=1d"
+        r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
+        j = r.json()
+        result = j.get("chart", {}).get("result", [])
+        if result:
+            closes = result[0].get("indicators", {}).get("quote", [{}])[0].get("close", [])
+            closes = [c for c in closes if c is not None]
+            if closes:
+                return int(closes[0])
+    except:
+        return 0
+    return 0
+
+def get_next_trading_day(date_str):
+    try:
+        d = datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
+        d += datetime.timedelta(days=1)
+        while d.weekday() >= 5:
+            d += datetime.timedelta(days=1)
+        return d.isoformat()
+    except:
+        return date_str
+
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_kospi():
     try:
-        r = requests.get("https://polling.finance.naver.com/api/realtime?query=SERVICE_INDEX:KOSPI", headers={"User-Agent":"Mozilla/5.0"}, timeout=4)
-        d = r.json().get("datas", [])
-        if d:
-            nv = d[0].get("nv", 0) or 0
-            cr = d[0].get("cr", 0) or 0
-            return float(nv), float(cr)
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/%5EKS11?range=5d&interval=1d"
+        r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
+        j = r.json()
+        result = j.get("chart", {}).get("result", [])
+        if result:
+            meta = result[0].get("meta", {})
+            price = meta.get("regularMarketPrice", 0) or 0
+            prev = meta.get("chartPreviousClose", 0) or meta.get("previousClose", 0) or 0
+            if price and prev:
+                cr = (price - prev) / prev * 100
+                return float(price), float(cr)
     except:
         return 0, 0
     return 0, 0
@@ -379,17 +425,7 @@ def journal_dialog():
             base_name, code_from_name = parse_name_code(st.session_state.j_name)
             final_code = code_from_name or st.session_state.j_code
             if base_name and final_code:
-                new_entry = {
-                    "date": str(j_date),
-                    "name": base_name,
-                    "code": final_code,
-                    "pattern": pat_code,
-                    "pattern_score": int(st.session_state.j_score),
-                    "buy_price": int(buy_price), "buy_qty": int(buy_qty), "buy_amount": int(buy_amount),
-                    "sell_price": int(sell_price), "sell_qty": int(sell_qty), "sell_amount": int(sell_amount),
-                    "stop_loss": int(stop_loss), "target_price": int(target_price),
-                    "memo": j_memo,
-                }
+                new_entry = {"date": str(j_date), "name": base_name, "code": final_code, "pattern": pat_code, "pattern_score": int(st.session_state.j_score), "buy_price": int(buy_price), "buy_qty": int(buy_qty), "buy_amount": int(buy_amount), "sell_price": int(sell_price), "sell_qty": int(sell_qty), "sell_amount": int(sell_amount), "stop_loss": int(stop_loss), "target_price": int(target_price), "memo": j_memo}
                 st.session_state.journal.append(new_entry)
                 ok = save_journal(st.session_state.journal)
                 if not ok:
@@ -404,22 +440,14 @@ def journal_dialog():
             st.session_state.menu = "매매일지"
             st.rerun()
 
-def render_history_inline():
-    # 팝업 아님 - 페이지 안에 바로, 1개씩 1줄로, 한글은 번역 방지
+def collect_all_discoveries():
     seen = {}
-    def _add_one(d, code, name, pat, score):
+    def _add(d, code, name, pat, score, close):
         if not d or not code:
             return
         code = str(code).strip()
-        name = (name or "").strip()
-        if not name:
-            for e in st.session_state.get("journal", []):
-                if str(e.get("code","")).strip() == code and e.get("name"):
-                    name = e.get("name")
-                    break
-        if not name:
-            name = code
-        seen[(d, code)] = {"date": d, "code": code, "name": name, "pattern": pat or "", "score": score or 0}
+        name = enrich_korean_name(code, (name or "").strip())
+        seen[(d, code)] = {"date": d, "code": code, "name": name, "pattern": pat or "", "score": score or 0, "close": close or 0}
     for source in [details, hist]:
         if isinstance(source, list):
             for entry in source:
@@ -430,37 +458,40 @@ def render_history_inline():
                 if stocks_list and isinstance(stocks_list, list):
                     for s in stocks_list:
                         if isinstance(s, str):
-                            _add_one(d, s, "", "", 0)
+                            _add(d, s, "", "", 0, 0)
                         elif isinstance(s, dict):
-                            _add_one(d, s.get("code",""), s.get("name","") or s.get("stock_name","") or s.get("종목명",""), s.get("pattern",""), s.get("score", 0))
+                            _add(d, s.get("code",""), s.get("name","") or s.get("stock_name","") or s.get("종목명",""), s.get("pattern",""), s.get("score", 0), s.get("close", 0) or 0)
                 elif "code" in entry:
-                    _add_one(d, entry.get("code",""), entry.get("name","") or entry.get("stock_name",""), entry.get("pattern",""), entry.get("score", 0))
+                    _add(d, entry.get("code",""), entry.get("name","") or entry.get("stock_name",""), entry.get("pattern",""), entry.get("score", 0), entry.get("close", 0) or 0)
     if result and result.get("stocks"):
         d = result.get("date", "")
         for s in result["stocks"]:
             if s.get("code"):
-                _add_one(d, s["code"], s.get("name",""), s.get("pattern",""), s.get("score", 0))
-    has_1204 = any(v["date"] == "2026-12-04" for v in seen.values())
-    if not has_1204:
-        for e in st.session_state.get("journal", []):
-            if e.get("date") == "2026-12-04":
-                code = e.get("code", "")
-                if code and ("2026-12-04", code) not in seen:
-                    pat = e.get("pattern", "")
-                    sc = e.get("pattern_score", PATTERN_INFO.get(pat, ("", 0))[1])
-                    _add_one("2026-12-04", code, e.get("name",""), pat, sc)
-    if not seen:
+                _add(d, s["code"], s.get("name",""), s.get("pattern",""), s.get("score", 0), s.get("close", 0) or 0)
+    for e in st.session_state.get("journal", []):
+        d = e.get("date","")
+        code = e.get("code","")
+        if d and code and (d, code) not in seen:
+            pat = e.get("pattern","")
+            sc = e.get("pattern_score", PATTERN_INFO.get(pat, ("", 0))[1])
+            _add(d, code, e.get("name",""), pat, sc, e.get("buy_price", 0) or 0)
+        elif d and code:
+            if not seen[(d, code)]["name"] or not has_hangul(seen[(d, code)]["name"]):
+                seen[(d, code)]["name"] = enrich_korean_name(code, e.get("name",""))
+    return list(seen.values())
+
+def render_history_inline():
+    all_items = collect_all_discoveries()
+    if not all_items:
         st.write("아직 기록이 없어요.")
         return
-    all_items = sorted(seen.values(), key=lambda x: x["date"], reverse=True)
+    all_items = sorted(all_items, key=lambda x: x["date"], reverse=True)
     dates_sorted = sorted(set(x["date"] for x in all_items), reverse=True)
     for d in dates_sorted:
-        st.markdown(f"**{d}**")
         group = [x for x in all_items if x["date"] == d]
-        # 1개씩 1줄 - 2개 나란히 안 하고, 2줄도 아님
+        st.markdown(f"**{d} ({len(group)}개)**")
         for it in group:
             disp_name = it.get("name") or it.get("code")
-            # notranslate로 브라우저 자동번역이 한글을 건드리지 못하게 함, overflow 가림 없음
             st.markdown(
                 f'<div class="notranslate" translate="no" style="border:1px solid #3a3a3a; border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:12px; white-space:nowrap; overflow:visible; background:transparent;">'
                 f'<span style="font-size:14px; font-weight:700; white-space:nowrap;">{disp_name} ({it["code"]})</span>'
@@ -541,13 +572,8 @@ if st.session_state.menu == "발굴":
                             hc1, hc2 = st.columns([2.8, 1.2], gap="small", vertical_alignment="center")
                             with hc1:
                                 mark = " · KOSPI200" if s.get("is_kospi200") else ""
-                                st.markdown(
-                                    f"<div style='display:flex; align-items:center; gap:0px; flex-wrap:nowrap;'>"
-                                    f"<span style='font-weight:700; white-space:nowrap;'>{s['name']} ({s['code']}){mark}</span>"
-                                    f"<a href=\"https://finance.naver.com/item/main.naver?code={s['code']}\" target=\"_blank\" class=\"naver-inline\">NAVER</a>"
-                                    f"</div>",
-                                    unsafe_allow_html=True
-                                )
+                                sym = yahoo_symbol(s['code'])
+                                st.markdown(f"<div style='display:flex; align-items:center; gap:0px; flex-wrap:nowrap;'><span style='font-weight:700; white-space:nowrap;'>{s['name']} ({s['code']}){mark}</span><a href=\"https://finance.yahoo.com/quote/{sym}\" target=\"_blank\" class=\"yahoo-inline\">YAHOO</a></div>", unsafe_allow_html=True)
                             with hc2:
                                 w1, w2, w3 = st.columns([0.15, 0.7, 0.15], gap="small")
                                 with w2:
@@ -565,7 +591,7 @@ if st.session_state.menu == "발굴":
                             st.markdown(f'<div class="card-meta">종가 {s.get("close",0)}원 &nbsp;|&nbsp; 등락률 {s.get("change_rate",0)}% &nbsp;|&nbsp; 거래량 {s.get("volume_ratio",0)}배</div>', unsafe_allow_html=True)
 
 elif st.session_state.menu == "매매일지":
-    token_ok = bool(get_github_token()) and not GITHUB_OWNER.startswith("여기에")
+    token_ok = bool(get_github_token())
     if token_ok:
         st.caption("깃허브 저장 연결됨. 기록하면 깃허브에도 같이 저장돼.")
     else:
@@ -585,21 +611,12 @@ elif st.session_state.menu == "매매일지":
                 st.error("백업 파일이 이상해요.")
     with down_col:
         j_json = json.dumps(st.session_state.journal, ensure_ascii=False, indent=2)
-        st.download_button(
-            "백업파일 다운로드",
-            data=j_json.encode("utf-8"),
-            file_name="journal_backup.json",
-            mime="application/json",
-            use_container_width=True,
-            key="btn_backup_download"
-        )
+        st.download_button("백업파일 다운로드", data=j_json.encode("utf-8"), file_name="journal_backup.json", mime="application/json", use_container_width=True, key="btn_backup_download")
     groups = {}
     for idx, e in enumerate(st.session_state.journal):
         key = e.get("code", e.get("name"))
         if key not in groups:
-            groups[key] = {"date": e.get("date",""), "last_date": e.get("date",""), "order": idx, "name": e.get("name",""), "code": e.get("code",""), "pattern": e.get("pattern",""),
-                           "buy_qty": 0, "buy_amount": 0, "sell_qty": 0, "sell_amount": 0, "memo": e.get("memo",""),
-                           "stop_loss": 0, "target_price": 0}
+            groups[key] = {"date": e.get("date",""), "last_date": e.get("date",""), "order": idx, "name": e.get("name",""), "code": e.get("code",""), "pattern": e.get("pattern",""), "buy_qty": 0, "buy_amount": 0, "sell_qty": 0, "sell_amount": 0, "memo": e.get("memo",""), "stop_loss": 0, "target_price": 0}
         g = groups[key]
         if e.get("date","") < g["date"]:
             g["date"] = e.get("date","")
@@ -731,128 +748,104 @@ elif st.session_state.menu == "성과":
     st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
     st.caption("1일 = 발굴 다음 거래일 종가 기준 평균 수익률. 오늘 발굴된 건 내일 종가가 들어와야 뜸.")
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-    price_map = {}
-    discoveries = []
-    for source in [details, hist]:
-        if isinstance(source, list):
-            for entry in source:
-                if not isinstance(entry, dict):
-                    continue
-                d = entry.get("date", "")
-                stocks_list = entry.get("stocks") or entry.get("items") or []
-                if stocks_list and isinstance(stocks_list, list):
-                    for s in stocks_list:
-                        if isinstance(s, str):
-                            continue
-                        if not isinstance(s, dict):
-                            continue
-                        code = s.get("code", "")
-                        close = s.get("close", 0) or 0
-                        pat = s.get("pattern", "")
-                        if d and code and close:
-                            price_map[(d, code)] = int(close)
-                            discoveries.append((d, code, pat, int(close)))
-                elif "code" in entry:
-                    code = entry.get("code", "")
-                    close = entry.get("close", 0) or 0
-                    pat = entry.get("pattern", "")
-                    if d and code and close:
-                        price_map[(d, code)] = int(close)
-                        discoveries.append((d, code, pat, int(close)))
+    all_disc = collect_all_discoveries()
+    price_map = {(x["date"], x["code"]): x["close"] for x in all_disc if x["close"]}
     today_date = result.get("date", "") if result else ""
     if result and result.get("stocks"):
         for s in result["stocks"]:
             if s.get("code") and s.get("close"):
                 price_map[(today_date, s["code"])] = int(s["close"])
-    seen = {}
-    for d, code, pat, close in discoveries:
-        seen[(d, code)] = (d, code, pat, close)
-    discoveries = list(seen.values())
-    dates_sorted = sorted(set(d for d, _, _, _ in discoveries))
+    hist_counts_by_date = {}
+    for h in hist:
+        if isinstance(h, dict) and h.get("date") and isinstance(h.get("counts"), dict):
+            hist_counts_by_date[h["date"]] = h["counts"]
+    disc_by_date_pat = {}
+    for x in all_disc:
+        key = (x["date"], x["pattern"])
+        disc_by_date_pat[key] = disc_by_date_pat.get(key, 0) + 1
+    all_dates = set(hist_counts_by_date.keys()) | set(x["date"] for x in all_disc)
     ret_by_pat = {}
-    for d, code, pat, close in discoveries:
-        if d not in dates_sorted:
+    for x in all_disc:
+        d = x["date"]
+        code = x["code"]
+        pat = x["pattern"]
+        close = x["close"] or price_map.get((d, code), 0)
+        if not close:
             continue
-        idx = dates_sorted.index(d)
-        next_close = None
-        if idx + 1 < len(dates_sorted):
-            next_d = dates_sorted[idx + 1]
-            next_close = price_map.get((next_d, code))
-            if next_close is None and next_d == today_date:
-                try:
-                    next_close = fetch_today_price(code)
-                except:
-                    next_close = None
-        else:
+        next_d = get_next_trading_day(d)
+        next_close = price_map.get((next_d, code), 0)
+        if not next_close:
+            next_close = fetch_close_on_date(code, next_d)
+        if not next_close and next_d == today_date:
+            next_close = fetch_today_price(code)
+        if not next_close:
             if today_date and d != today_date:
-                try:
-                    next_close = fetch_today_price(code)
-                except:
-                    next_close = None
+                next_close = fetch_today_price(code)
         if next_close and close:
             ret = (next_close - close) / close * 100
             if pat not in ret_by_pat:
                 ret_by_pat[pat] = []
             ret_by_pat[pat].append(ret)
-    if not hist and not discoveries:
-        st.write("아직 저장된 기록이 없어요.")
-    else:
-        rows = []
-        for p, name, rule in [
-            ("P1","패턴1 · 횡보 후 장대양봉","30일 횡보 후 거래량 2배 장대양봉 돌파"),
-            ("P2","패턴2 · 전고점 돌파 후 N자형 상승","전고점 돌파 후 눌림 지지 재상승"),
-            ("P3","패턴3 · 쌍바닥 형성 후 상승","하락추세 중에 이중바닥을 형성하고 상승"),
-            ("P4","패턴4 · 볼린저 스퀴즈","밴드 축소 후 오늘 상단 돌파"),
-            ("P5","패턴5 · 엔벨로프 하단 반등","KOSPI200만, 하단 터치 후 반전"),
-        ]:
-            total = sum(h.get("counts",{}).get(p,0) for h in hist) if hist else sum(1 for _,_,pp,_ in discoveries if pp == p)
-            vals = ret_by_pat.get(p, [])
-            if vals:
-                avg = sum(vals) / len(vals)
-                one_day = f"{avg:+.1f}% ({len(vals)}개)"
-                note = "1일 수익률 계산됨"
-            else:
-                one_day = "-"
-                note = "데이터 쌓이는 중"
-            rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "1일":one_day, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":note})
-        st.markdown("""
-        <style>
-        .perf-table { width:100%; border-collapse: collapse; font-size:14px; }
-        .perf-table th { text-align:center !important; background:#262730; color:white; padding:10px 6px; border-bottom:1px solid #444; font-weight:600; white-space:nowrap; }
-        .perf-table td { padding:10px 6px; border-bottom:1px solid #333; vertical-align:middle; }
-        .perf-table td.center { text-align:center !important; }
-        .perf-table td.left { text-align:left; }
-        .perf-table th:nth-child(1) { width:20%; }
-        .perf-table th:nth-child(2) { width:27.3%; }
-        .perf-table th:nth-child(3) { width:7%; }
-        .perf-table th:nth-child(4) { width:7%; }
-        .perf-table th:nth-child(5) { width:7%; }
-        .perf-table th:nth-child(6) { width:7%; }
-        .perf-table th:nth-child(7) { width:7%; }
-        .perf-table th:nth-child(8) { width:7%; }
-        .perf-table th:nth-child(9) { width:10.7%; }
-        </style>
-        """, unsafe_allow_html=True)
-        perf_headers = ["패턴","규칙","발생횟수","1일","5일","10일","20일","최고","비고"]
-        perf_html = '<table class="perf-table"><thead><tr>' + "".join([f"<th>{h}</th>" for h in perf_headers]) + "</tr></thead><tbody>"
-        for r in rows:
-            perf_html += "<tr>"
-            perf_html += f"<td class='left'>{r['패턴']}</td>"
-            perf_html += f"<td class='left'>{r['규칙']}</td>"
-            perf_html += f"<td class='center'>{r['발생횟수']}</td>"
-            perf_html += f"<td class='center'>{r['1일']}</td>"
-            perf_html += f"<td class='center'>{r['5일']}</td>"
-            perf_html += f"<td class='center'>{r['10일']}</td>"
-            perf_html += f"<td class='center'>{r['20일']}</td>"
-            perf_html += f"<td class='center'>{r['최고수익률']}</td>"
-            perf_html += f"<td class='left'>{r['비고']}</td>"
-            perf_html += "</tr>"
-        perf_html += "</tbody></table>"
-        st.markdown(perf_html, unsafe_allow_html=True)
+    rows = []
+    for p, name, rule in [
+        ("P1","패턴1 · 횡보 후 장대양봉","30일 횡보 후 거래량 2배 장대양봉 돌파"),
+        ("P2","패턴2 · 전고점 돌파 후 N자형 상승","전고점 돌파 후 눌림 지지 재상승"),
+        ("P3","패턴3 · 쌍바닥 형성 후 상승","하락추세 중에 이중바닥을 형성하고 상승"),
+        ("P4","패턴4 · 볼린저 스퀴즈","밴드 축소 후 오늘 상단 돌파"),
+        ("P5","패턴5 · 엔벨로프 하단 반등","KOSPI200만, 하단 터치 후 반전"),
+    ]:
+        total = 0
+        for dt in all_dates:
+            hc = hist_counts_by_date.get(dt, {}).get(p, 0) or 0
+            dc = disc_by_date_pat.get((dt, p), 0)
+            total += max(hc, dc)
+        vals = ret_by_pat.get(p, [])
+        if vals:
+            avg = sum(vals) / len(vals)
+            one_day = f"{avg:+.1f}% ({len(vals)}개)"
+            note = "1일 수익률 계산됨"
+        else:
+            one_day = "-"
+            note = "데이터 쌓이는 중"
+        rows.append({"패턴":name, "규칙":rule, "발생횟수":total, "1일":one_day, "5일":"-", "10일":"-", "20일":"-", "최고수익률":"-", "비고":note})
+    st.markdown("""
+    <style>
+    .perf-table { width:100%; border-collapse: collapse; font-size:14px; }
+    .perf-table th { text-align:center !important; background:#262730; color:white; padding:10px 6px; border-bottom:1px solid #444; font-weight:600; white-space:nowrap; }
+    .perf-table td { padding:10px 6px; border-bottom:1px solid #333; vertical-align:middle; }
+    .perf-table td.center { text-align:center !important; }
+    .perf-table td.left { text-align:left; }
+    .perf-table th:nth-child(1) { width:20%; }
+    .perf-table th:nth-child(2) { width:27.3%; }
+    .perf-table th:nth-child(3) { width:7%; }
+    .perf-table th:nth-child(4) { width:7%; }
+    .perf-table th:nth-child(5) { width:7%; }
+    .perf-table th:nth-child(6) { width:7%; }
+    .perf-table th:nth-child(7) { width:7%; }
+    .perf-table th:nth-child(8) { width:7%; }
+    .perf-table th:nth-child(9) { width:10.7%; }
+    </style>
+    """, unsafe_allow_html=True)
+    perf_headers = ["패턴","규칙","발생횟수","1일","5일","10일","20일","최고","비고"]
+    perf_html = '<table class="perf-table"><thead><tr>' + "".join([f"<th>{h}</th>" for h in perf_headers]) + "</tr></thead><tbody>"
+    for r in rows:
+        perf_html += "<tr>"
+        perf_html += f"<td class='left'>{r['패턴']}</td>"
+        perf_html += f"<td class='left'>{r['규칙']}</td>"
+        perf_html += f"<td class='center'>{r['발생횟수']}</td>"
+        perf_html += f"<td class='center'>{r['1일']}</td>"
+        perf_html += f"<td class='center'>{r['5일']}</td>"
+        perf_html += f"<td class='center'>{r['10일']}</td>"
+        perf_html += f"<td class='center'>{r['20일']}</td>"
+        perf_html += f"<td class='center'>{r['최고수익률']}</td>"
+        perf_html += f"<td class='left'>{r['비고']}</td>"
+        perf_html += "</tr>"
+    perf_html += "</tbody></table>"
+    st.markdown(perf_html, unsafe_allow_html=True)
     if st.session_state.show_history:
         st.divider()
         st.markdown("### 발굴 기록")
-        st.caption("최신 날짜가 위에 떠. 페이지 스크롤로 그대로 내려가면 돼.")
+        st.caption("최신 날짜가 위에 떠. 페이지 스크롤로 그대로 내려가면 돼. 한 줄에 종목명 (코드) 패턴 점수야. 한글 이름은 야후에서 가져와.")
         render_history_inline()
 
 else:
@@ -882,13 +875,8 @@ else:
 
 st.markdown("""
 <style>
-div[data-testid="stVerticalBlockBorderWrapper"] button {
-    height: 21px !important; min-height: 21px !important; max-height: 21px !important;
-    padding-top: 0px !important; padding-bottom: 0px !important;
-    font-size: 12px !important; line-height: 21px !important;
-}
+div[data-testid="stVerticalBlockBorderWrapper"] button { height: 21px !important; min-height: 21px !important; max-height: 21px !important; padding-top: 0px !important; padding-bottom: 0px !important; font-size: 12px !important; line-height: 21px !important; }
 div[data-testid="stFileUploader"] small, div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
 </style>
 """, unsafe_allow_html=True)
-
 st.markdown('<div class="footer">Stock Screener © 2026 Daehyung. All rights reserved.</div>', unsafe_allow_html=True)
