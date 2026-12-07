@@ -191,7 +191,6 @@ def parse_name_code(text):
 def has_hangul(s):
     return any("\uac00" <= c <= "\ud7a3" for c in (s or ""))
 
-# --- 야후만 사용: 가격, 한글 이름, 코스피 전부 야후 ---
 _ticker_cache = {}
 
 def yahoo_symbol(code):
@@ -290,22 +289,30 @@ def get_next_trading_day(date_str):
         return date_str
 
 @st.cache_data(ttl=600, show_spinner=False)
-def fetch_kospi():
-    try:
-        url = "https://query1.finance.yahoo.com/v8/finance/chart/%5EKS11?range=5d&interval=1d"
-        r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
-        j = r.json()
-        result = j.get("chart", {}).get("result", [])
-        if result:
-            meta = result[0].get("meta", {})
-            price = meta.get("regularMarketPrice", 0) or 0
-            prev = meta.get("chartPreviousClose", 0) or meta.get("previousClose", 0) or 0
-            if price and prev:
-                cr = (price - prev) / prev * 100
-                return float(price), float(cr)
-    except:
+def fetch_market_all():
+    def _one(sym_encoded):
+        try:
+            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym_encoded}?range=5d&interval=1d"
+            r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
+            j = r.json()
+            result = j.get("chart", {}).get("result", [])
+            if result:
+                meta = result[0].get("meta", {})
+                price = meta.get("regularMarketPrice", 0) or 0
+                prev = meta.get("chartPreviousClose", 0) or meta.get("previousClose", 0) or 0
+                if price and prev:
+                    return float(price), (price - prev) / prev * 100
+                if price:
+                    return float(price), 0.0
+        except:
+            return 0, 0
         return 0, 0
-    return 0, 0
+    kospi_p, kospi_c = _one("%5EKS11")
+    kosdaq_p, kosdaq_c = _one("%5EKQ11")
+    usd_p, usd_c = _one("KRW%3DX")
+    dow_p, dow_c = _one("%5EDJI")
+    nasdaq_p, nasdaq_c = _one("%5EIXIC")
+    return {"kospi_price": kospi_p, "kospi_chg": kospi_c, "kosdaq_price": kosdaq_p, "kosdaq_chg": kosdaq_c, "usdkrw": usd_p, "usdkrw_chg": usd_c, "dow_price": dow_p, "dow_chg": dow_c, "nasdaq_price": nasdaq_p, "nasdaq_chg": nasdaq_c}
 
 result = load_json("result.json")
 hist = load_json("discovery_history.json") or []
@@ -559,17 +566,9 @@ if st.session_state.menu == "발굴":
         date_str = result.get("date", "")
         stocks = result.get("stocks", [])
         counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
-        kospi_price, kospi_cr = fetch_kospi()
-        if kospi_price > 0:
-            if kospi_cr <= -1.5:
-                kospi_html = f"<span style='background:#4a1a1a; border:1px solid #ff5555; border-radius:8px; padding:6px 10px; font-size:15px; white-space:nowrap;'>⚠코스피 {kospi_cr:.2f}% 하락중 &nbsp;·&nbsp; 매수 주의</span>"
-            elif kospi_cr <= -1.0:
-                kospi_html = f"<span style='background:#3a331a; border:1px solid #ffcc00; border-radius:8px; padding:6px 10px; font-size:15px; white-space:nowrap;'>⚠코스피 {kospi_cr:.2f}% 하락중 &nbsp;·&nbsp; 주의 바람</span>"
-            else:
-                kospi_html = f"<span style='font-size:14px; color:#a0a0a0; white-space:nowrap;'>코스피 {kospi_cr:+.2f}%</span>"
-            st.markdown(f"<div style='display:flex; align-items:center; flex-wrap:wrap; margin-top:10px; margin-bottom:14px;'><span style='font-size:18px; font-weight:600; white-space:nowrap;'>기준일 · {date_str}</span><span>&nbsp;&nbsp;&nbsp;</span>{kospi_html}</div>", unsafe_allow_html=True)
-        else:
-            st.markdown(f'<div class="date-text">기준일 · {date_str}</div>', unsafe_allow_html=True)
+        m = fetch_market_all()
+        market_text = f"[코스피 {m['kospi_chg']:+.2f}% &nbsp;·&nbsp; 코스닥 {m['kosdaq_chg']:+.2f}% &nbsp;·&nbsp; 환율 {m['usdkrw']:,.0f}원 &nbsp;·&nbsp; 다우 {m['dow_chg']:+.2f}% &nbsp;·&nbsp; 나스닥 {m['nasdaq_chg']:+.2f}%]"
+        st.markdown(f"<div style='display:flex; align-items:center; flex-wrap:wrap; margin-top:10px; margin-bottom:14px;'><span style='font-size:18px; font-weight:600; white-space:nowrap;'>기준일 · {date_str}</span><span>&nbsp;&nbsp;&nbsp;&nbsp;</span><span style='font-size:15px; color:#d0d0d0; white-space:nowrap;'>{market_text}</span></div>", unsafe_allow_html=True)
         count_html = f'전체 · {len(stocks)}개&nbsp;&nbsp;(&nbsp;패턴1 · {counts["P1"]}개&nbsp;&nbsp;패턴2 · {counts["P2"]}개&nbsp;&nbsp;패턴3 · {counts["P3"]}개&nbsp;&nbsp;패턴4 · {counts["P4"]}개&nbsp;&nbsp;패턴5 · {counts["P5"]}개&nbsp;)'
         st.markdown(f'<div class="count-line">{count_html}</div>', unsafe_allow_html=True)
         if len(stocks) == 0:
