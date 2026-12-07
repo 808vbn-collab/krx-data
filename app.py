@@ -60,6 +60,7 @@ GITHUB_JOURNAL_PATH = "data/journal.json"
 FEE_RATE = 0.00015
 TAX_RATE = 0.0018
 YAHOO_HEADERS = {"User-Agent": "Mozilla/5.0"}
+START_DATE = "2026-12-04"
 
 def get_github_token():
     try:
@@ -445,6 +446,8 @@ def collect_all_discoveries():
     def _add(d, code, name, pat, score, close):
         if not d or not code:
             return
+        if d < START_DATE:
+            return
         code = str(code).strip()
         name = enrich_korean_name(code, (name or "").strip())
         seen[(d, code)] = {"date": d, "code": code, "name": name, "pattern": pat or "", "score": score or 0, "close": close or 0}
@@ -454,6 +457,8 @@ def collect_all_discoveries():
                 if not isinstance(entry, dict):
                     continue
                 d = entry.get("date", "")
+                if d and d < START_DATE:
+                    continue
                 stocks_list = entry.get("stocks") or entry.get("items") or []
                 if stocks_list and isinstance(stocks_list, list):
                     for s in stocks_list:
@@ -465,11 +470,14 @@ def collect_all_discoveries():
                     _add(d, entry.get("code",""), entry.get("name","") or entry.get("stock_name",""), entry.get("pattern",""), entry.get("score", 0), entry.get("close", 0) or 0)
     if result and result.get("stocks"):
         d = result.get("date", "")
-        for s in result["stocks"]:
-            if s.get("code"):
-                _add(d, s["code"], s.get("name",""), s.get("pattern",""), s.get("score", 0), s.get("close", 0) or 0)
+        if not d or d >= START_DATE:
+            for s in result["stocks"]:
+                if s.get("code"):
+                    _add(d, s["code"], s.get("name",""), s.get("pattern",""), s.get("score", 0), s.get("close", 0) or 0)
     for e in st.session_state.get("journal", []):
         d = e.get("date","")
+        if d and d < START_DATE:
+            continue
         code = e.get("code","")
         if d and code and (d, code) not in seen:
             pat = e.get("pattern","")
@@ -745,7 +753,7 @@ elif st.session_state.menu == "매매일지":
 elif st.session_state.menu == "성과":
     hdr1, hdr2 = st.columns([2.6, 1.0], vertical_alignment="center", gap="small")
     with hdr1:
-        st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴성과 (26. 12. 1 ~ 오늘)</h3>', unsafe_allow_html=True)
+        st.markdown('<h3 style="margin:0; padding:0; white-space:nowrap;">패턴성과 (26. 12. 4 ~ 오늘)</h3>', unsafe_allow_html=True)
     with hdr2:
         btn_label = "발굴기록 접기" if st.session_state.show_history else "발굴기록보기"
         if st.button(btn_label, use_container_width=True):
@@ -764,12 +772,15 @@ elif st.session_state.menu == "성과":
     hist_counts_by_date = {}
     for h in hist:
         if isinstance(h, dict) and h.get("date") and isinstance(h.get("counts"), dict):
+            if h["date"] < START_DATE:
+                continue
             hist_counts_by_date[h["date"]] = h["counts"]
     disc_by_date_pat = {}
     for x in all_disc:
         key = (x["date"], x["pattern"])
         disc_by_date_pat[key] = disc_by_date_pat.get(key, 0) + 1
     all_dates = set(hist_counts_by_date.keys()) | set(x["date"] for x in all_disc)
+    all_dates = {d for d in all_dates if d >= START_DATE}
     ret_by_pat = {}
     for x in all_disc:
         d = x["date"]
@@ -851,7 +862,7 @@ elif st.session_state.menu == "성과":
     if st.session_state.show_history:
         st.divider()
         st.markdown("### 발굴 기록")
-        st.caption("최신 날짜가 위에 떠. 한 줄에 2개씩, 한 카드에 종목명 (코드) 패턴 점수 NAVER야.")
+        st.caption("12/4부터만 보여. 한 줄에 2개씩, 한 카드에 종목명 (코드) 패턴 점수 NAVER야.")
         render_history_inline()
 
 else:
