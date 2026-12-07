@@ -247,19 +247,6 @@ def fetch_today_price(code):
         return 0
     return 0
 
-@st.cache_data(ttl=86400, show_spinner=False)
-def fetch_stock_name(code):
-    try:
-        r = requests.get(f"https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:{code}", headers={"User-Agent":"Mozilla/5.0"}, timeout=3)
-        d = r.json().get("datas", [])
-        if d:
-            nm = d[0].get("nm", "") or ""
-            if nm:
-                return nm
-    except:
-        return ""
-    return ""
-
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_kospi():
     try:
@@ -418,18 +405,14 @@ def journal_dialog():
             st.rerun()
 
 def render_history_inline():
-    # 팝업 아님 - 페이지 안에 바로 보여서 스크롤은 페이지 스크롤 그대로, 한글은 기본 글자 그대로
+    # 팝업 아님 - 페이지 안에 바로, 1개씩 1줄로, 한글은 번역 방지
     seen = {}
     def _add_one(d, code, name, pat, score):
         if not d or not code:
             return
         code = str(code).strip()
         name = (name or "").strip()
-        # 이름이 비어있으면 네이버에서 한글 이름 다시 가져오기
         if not name:
-            name = fetch_stock_name(code) or ""
-        if not name:
-            # 매매일지에서 찾기
             for e in st.session_state.get("journal", []):
                 if str(e.get("code","")).strip() == code and e.get("name"):
                     name = e.get("name")
@@ -474,17 +457,17 @@ def render_history_inline():
     for d in dates_sorted:
         st.markdown(f"**{d}**")
         group = [x for x in all_items if x["date"] == d]
-        for i in range(0, len(group), 2):
-            cols = st.columns(2, gap="small")
-            for j in range(2):
-                idx = i + j
-                if idx >= len(group):
-                    continue
-                it = group[idx]
-                with cols[j]:
-                    with st.container(border=True):
-                        st.markdown(f"**{it['name']} ({it['code']})**")
-                        st.markdown(f"{it['pattern']} · {it['score']}점")
+        # 1개씩 1줄 - 2개 나란히 안 하고, 2줄도 아님
+        for it in group:
+            disp_name = it.get("name") or it.get("code")
+            # notranslate로 브라우저 자동번역이 한글을 건드리지 못하게 함, overflow 가림 없음
+            st.markdown(
+                f'<div class="notranslate" translate="no" style="border:1px solid #3a3a3a; border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:12px; white-space:nowrap; overflow:visible; background:transparent;">'
+                f'<span style="font-size:14px; font-weight:700; white-space:nowrap;">{disp_name} ({it["code"]})</span>'
+                f'<span style="font-size:14px; white-space:nowrap;">{it["pattern"]} &nbsp;<span style="color:#ffcc00; font-weight:600;">{it["score"]}점</span></span>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
         st.divider()
 
 try:
