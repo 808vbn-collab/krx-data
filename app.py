@@ -259,34 +259,31 @@ def fetch_today_price(code):
     return 0
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_close_on_date(code, date_str):
+def fetch_daily_closes(code):
     try:
         sym = yahoo_symbol(code)
-        d = datetime.datetime.strptime(date_str, "%Y-%m-%d")
-        p1 = int((d - datetime.timedelta(hours=9)).timestamp())
-        p2 = int((d + datetime.timedelta(days=1) - datetime.timedelta(hours=9)).timestamp())
+        end = datetime.datetime.now() + datetime.timedelta(days=2)
+        start = end - datetime.timedelta(days=45)
+        p1 = int(start.timestamp())
+        p2 = int(end.timestamp())
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?period1={p1}&period2={p2}&interval=1d"
-        r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
+        r = requests.get(url, headers=YAHOO_HEADERS, timeout=6)
         j = r.json()
         result = j.get("chart", {}).get("result", [])
-        if result:
-            closes = result[0].get("indicators", {}).get("quote", [{}])[0].get("close", [])
-            closes = [c for c in closes if c is not None]
-            if closes:
-                return int(closes[0])
+        if not result:
+            return {}
+        ts_list = result[0].get("timestamp", []) or []
+        closes = result[0].get("indicators", {}).get("quote", [{}])[0].get("close", []) or []
+        out = {}
+        for ts, cl in zip(ts_list, closes):
+            if ts is None or cl is None:
+                continue
+            dt_kst = datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc) + datetime.timedelta(hours=9)
+            d_str = dt_kst.strftime("%Y-%m-%d")
+            out[d_str] = int(round(float(cl)))
+        return out
     except:
-        return 0
-    return 0
-
-def get_next_trading_day(date_str):
-    try:
-        d = datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
-        d += datetime.timedelta(days=1)
-        while d.weekday() >= 5:
-            d += datetime.timedelta(days=1)
-        return d.isoformat()
-    except:
-        return date_str
+        return {}
 
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_market_all():
@@ -448,7 +445,7 @@ def journal_dialog():
             st.session_state.menu = "매매일지"
             st.rerun()
 
-def collect_all_discoveries():
+def collect_all_discoveries(include_journal=True):
     seen = {}
     def _add(d, code, name, pat, score, close):
         if not d or not code:
@@ -481,22 +478,23 @@ def collect_all_discoveries():
             for s in result["stocks"]:
                 if s.get("code"):
                     _add(d, s["code"], s.get("name",""), s.get("pattern",""), s.get("score", 0), s.get("close", 0) or 0)
-    for e in st.session_state.get("journal", []):
-        d = e.get("date","")
-        if d and d < START_DATE:
-            continue
-        code = e.get("code","")
-        if d and code and (d, code) not in seen:
-            pat = e.get("pattern","")
-            sc = e.get("pattern_score", PATTERN_INFO.get(pat, ("", 0))[1])
-            _add(d, code, e.get("name",""), pat, sc, e.get("buy_price", 0) or 0)
-        elif d and code:
-            if not seen[(d, code)]["name"] or not has_hangul(seen[(d, code)]["name"]):
-                seen[(d, code)]["name"] = enrich_korean_name(code, e.get("name",""))
+    if include_journal:
+        for e in st.session_state.get("journal", []):
+            d = e.get("date","")
+            if d and d < START_DATE:
+                continue
+            code = e.get("code","")
+            if d and code and (d, code) not in seen:
+                pat = e.get("pattern","")
+                sc = e.get("pattern_score", PATTERN_INFO.get(pat, ("", 0))[1])
+                _add(d, code, e.get("name",""), pat, sc, e.get("buy_price", 0) or 0)
+            elif d and code:
+                if not seen[(d, code)]["name"] or not has_hangul(seen[(d, code)]["name"]):
+                    seen[(d, code)]["name"] = enrich_korean_name(code, e.get("name",""))
     return list(seen.values())
 
 def render_history_inline():
-    all_items = collect_all_discoveries()
+    all_items = collect_all_discoveries(include_journal=True)
     if not all_items:
         st.write("아직 기록이 없어요.")
         return
@@ -759,15 +757,9 @@ elif st.session_state.menu == "성과":
             st.session_state.show_history = not st.session_state.show_history
             st.rerun()
     st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
-    st.caption("1일 = 발굴 다음 거래일 종가 기준 평균 수익률. 오늘 발굴된 건 내일 종가가 들어와야 뜸.")
+    st.caption("1일 = 발굴 다음 거래일 야후 일봉 종가 기준 평균 수익률, 수수료 세금 제외. 오늘 발굴된 건 내일 종가가 들어와야 뜸.")
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-    all_disc = collect_all_discoveries()
-    price_map = {(x["date"], x["code"]): x["close"] for x in all_disc if x["close"]}
-    today_date = result.get("date", "") if result else ""
-    if result and result.get("stocks"):
-        for s in result["stocks"]:
-            if s.get("code") and s.get("close"):
-                price_map[(today_date, s["code"])] = int(s["close"])
+    all_disc_perf = collect_all_discoveries(include_journal=False)
     hist_counts_by_date = {}
     for h in hist:
         if isinstance(h, dict) and h.get("date") and isinstance(h.get("counts"), dict):
@@ -775,33 +767,33 @@ elif st.session_state.menu == "성과":
                 continue
             hist_counts_by_date[h["date"]] = h["counts"]
     disc_by_date_pat = {}
-    for x in all_disc:
+    for x in all_disc_perf:
         key = (x["date"], x["pattern"])
         disc_by_date_pat[key] = disc_by_date_pat.get(key, 0) + 1
-    all_dates = set(hist_counts_by_date.keys()) | set(x["date"] for x in all_disc)
+    all_dates = set(hist_counts_by_date.keys()) | set(x["date"] for x in all_disc_perf)
     all_dates = {d for d in all_dates if d >= START_DATE}
     ret_by_pat = {}
-    for x in all_disc:
+    detail_rows = []
+    for x in all_disc_perf:
         d = x["date"]
         code = x["code"]
         pat = x["pattern"]
-        close = x["close"] or price_map.get((d, code), 0)
-        if not close:
+        closes = fetch_daily_closes(code)
+        disc_close = closes.get(d, 0) or x["close"] or 0
+        if not disc_close:
             continue
-        next_d = get_next_trading_day(d)
-        next_close = price_map.get((next_d, code), 0)
+        sorted_dates = sorted([dt for dt in closes.keys() if dt > d])
+        if not sorted_dates:
+            continue
+        next_d = sorted_dates[0]
+        next_close = closes.get(next_d, 0)
         if not next_close:
-            next_close = fetch_close_on_date(code, next_d)
-        if not next_close and next_d == today_date:
-            next_close = fetch_today_price(code)
-        if not next_close:
-            if today_date and d != today_date:
-                next_close = fetch_today_price(code)
-        if next_close and close:
-            ret = (next_close - close) / close * 100
-            if pat not in ret_by_pat:
-                ret_by_pat[pat] = []
-            ret_by_pat[pat].append(ret)
+            continue
+        ret = (next_close - disc_close) / disc_close * 100
+        if pat not in ret_by_pat:
+            ret_by_pat[pat] = []
+        ret_by_pat[pat].append(ret)
+        detail_rows.append({"date": d, "next_date": next_d, "name": x["name"], "code": code, "pattern": pat, "disc_close": disc_close, "next_close": next_close, "ret": ret})
     rows = []
     for p, name, rule in [
         ("P1","패턴1 · 횡보 후 장대양봉","30일 횡보 후 거래량 2배 장대양봉 돌파"),
@@ -858,6 +850,12 @@ elif st.session_state.menu == "성과":
         perf_html += "</tr>"
     perf_html += "</tbody></table>"
     st.markdown(perf_html, unsafe_allow_html=True)
+    if detail_rows:
+        with st.expander("계산 확인 - 종목별 1일 수익률 (야후 일봉 종가)", expanded=False):
+            detail_rows_sorted = sorted(detail_rows, key=lambda x: (x["date"], x["name"]))
+            for dr in detail_rows_sorted:
+                st.write(f"{dr['date']} -> {dr['next_date']} | {dr['name']} ({dr['code']}) {dr['pattern']} | 발굴 종가 {dr['disc_close']:,}원 -> 다음 종가 {dr['next_close']:,}원 = {dr['ret']:+.2f}%")
+            st.caption("이 숫자를 야후 파이낸스 일봉 차트 종가랑 직접 대조해봐. 안 맞으면 종목명을 알려줘.")
     if st.session_state.show_history:
         st.divider()
         st.markdown("### 발굴 기록")
