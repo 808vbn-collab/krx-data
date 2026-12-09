@@ -143,6 +143,9 @@ def load_readme_section4():
                 sec = rest[:end].strip()
                 lines = sec.splitlines()
                 lines = [l for l in lines if "4. 패턴 및 배점 기준" not in l]
+                lines = [l for l in lines if "패턴기준 버튼 안에 있는 패턴" not in l]
+                lines = [l for l in lines if "이게 제일 중요해" not in l]
+                lines = [l for l in lines if "이건 네 규칙이니까" not in l]
                 sec = "\n".join(lines).strip()
                 return sec
             except:
@@ -321,12 +324,13 @@ if result and result.get("stocks"):
         name_map[s["name"]] = s
 
 PATTERN_INFO = {
-    "P1": ("횡보 후 장대양봉", 72),
-    "P2": ("전고점 돌파 후 N자형 상승", 78),
-    "P3": ("쌍바닥 형성 후 상승", 85),
-    "P4": ("볼린저 스퀴즈", 76),
-    "P5": ("엔벨로프 하단 반등", 70),
+    "P1": ("횡보 후 장대양봉", 0),
+    "P2": ("전고점 돌파 후 N자형 상승", 0),
+    "P3": ("쌍바닥 형성 후 상승", 0),
+    "P4": ("볼린저 스퀴즈", 0),
+    "P5": ("엔벨로프 하단 반등", 0),
 }
+# 점수는 패턴마다 고정 아니야. 종목마다 100점 만점으로 따로 계산해. 여기는 이름만 쓰는 용도야.
 PATTERN_OPTIONS = [f"{k} · {v[0]}" for k, v in PATTERN_INFO.items()]
 
 if "menu" not in st.session_state:
@@ -344,7 +348,7 @@ if "j_code" not in st.session_state:
 if "j_pattern" not in st.session_state:
     st.session_state.j_pattern = PATTERN_OPTIONS[1]
 if "j_score" not in st.session_state:
-    st.session_state.j_score = 78
+    st.session_state.j_score = 0
 if "clear_after_add" not in st.session_state:
     st.session_state.clear_after_add = False
 if "stop_loss" not in st.session_state:
@@ -364,7 +368,7 @@ if st.session_state.get("clear_after_add"):
             del st.session_state[k]
     st.session_state.prev_j_name = ""
     st.session_state.j_pattern = PATTERN_OPTIONS[1]
-    st.session_state.j_score = 78
+    st.session_state.j_score = 0
     st.session_state.stop_loss = 0
     st.session_state.target_price = 0
     st.session_state.prev_buy_for_sl = 0
@@ -796,10 +800,10 @@ elif st.session_state.menu == "성과":
         detail_rows.append({"date": d, "next_date": next_d, "name": x["name"], "code": code, "pattern": pat, "disc_close": disc_close, "next_close": next_close, "ret": ret})
     rows = []
     for p, name, rule in [
-        ("P1","패턴1 · 횡보 후 장대양봉","30일 횡보 후 거래량 2배 장대양봉 돌파"),
+        ("P1","패턴1 · 횡보 후 장대양봉","30일 횡보 후 거래량 1.8배 장대양봉 돌파"),
         ("P2","패턴2 · 전고점 돌파 후 N자형 상승","전고점 돌파 후 눌림 지지 재상승"),
-        ("P3","패턴3 · 쌍바닥 형성 후 상승","하락추세 중에 이중바닥을 형성하고 상승"),
-        ("P4","패턴4 · 볼린저 스퀴즈","밴드 축소 후 오늘 상단 돌파"),
+        ("P3","패턴3 · 쌍바닥 형성 후 상승","저점 차이 2% 이내, 가운데 봉우리 15% 이상, 목선 3% 돌파, 거래량 1.5배 이상"),
+        ("P4","패턴4 · 볼린저 스퀴즈","밴드폭 평균 0.08 이하, 상단 1% 돌파, 거래량 1.5배 이상"),
         ("P5","패턴5 · 엔벨로프 하단 반등","KOSPI200만, 하단 터치 후 반전"),
     ]:
         total = 0
@@ -878,8 +882,8 @@ else:
     st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴1 · 횡보 후 장대양봉</b>: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴2 · 전고점 돌파 후 N자형 상승</b>: 전고점 뚫고 눌렸다가 다시 올라갈 때</div>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴3 · 쌍바닥 형성 후 상승</b>: 하락추세 중에 이중바닥을 형성하고 상승</div>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴4 · 볼린저 스퀴즈</b>: 밴드가 좁아졌다가 오늘 위로 뚫을 때</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴3 · 쌍바닥 형성 후 상승</b>: 저점 차이 2% 이내, 가운데 봉우리 15% 이상, 목선 3% 돌파, 거래량 1.5배 이상, 상승 1% 이상</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴4 · 볼린저 스퀴즈</b>: 밴드폭 평균 0.08 이하, 10일 중 5일 이상 좁음, 상단 1% 돌파, 거래량 1.5배 이상, 상승 1% 이상</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴5 · 엔벨로프 하단 반등</b>: KOSPI200만, 엔벨로프 하단에서 반전 양봉</div>", unsafe_allow_html=True)
     if st.session_state.show_pattern_detail:
         st.divider()
