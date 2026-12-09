@@ -1,3 +1,4 @@
+
 import streamlit as st
 import json, os, datetime, requests, base64
 import pandas as pd
@@ -245,7 +246,7 @@ def fetch_today_price(code):
     try:
         sym = yahoo_symbol(code)
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=5d&interval=1d"
-        r = requests.get(url, headers=【entity-YAHOO¦canonical_name=Yahoo】_HEADERS, timeout=5)
+        r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
         j = r.json()
         result = j.get("chart", {}).get("result", [])
         if result:
@@ -903,3 +904,4 @@ div[data-testid="stFileUploader"] small, div[data-testid="stFileUploader"] [data
 </style>
 """, unsafe_allow_html=True)
 st.markdown('<div class="footer">Stock Screener © 2026 Daehyung. All rights reserved.</div>', unsafe_allow_html=True)
+
