@@ -431,7 +431,6 @@ def check_common_conditions(df, close, volume, market_cap):
     return True, "공통 통과"
 
 def calc_score_base(volume_ratio, change_rate):
-    # 세분화: 덩어리 점수 말고 연속 점수, 1.51배와 1.99배가 다르게 나와
     vol_score = min(25.0, max(0.0, (volume_ratio - 1.0) * 8.0))
     chg_score = min(20.0, max(0.0, change_rate * 2.0))
     return 40 + vol_score + chg_score
@@ -465,13 +464,9 @@ def check_p1(df):
     vol_ratio = volume / avg20_vol
     if vol_ratio < 1.8:
         return None
-    # P1 세분화: 횡보 35 + 장대양봉 35 + 거래량 30
-    # 횡보: 박스폭이 좁을수록 높은 점수, 연속
     box_score = min(35.0, max(0.0, (20 - box_range) * 1.75))
-    # 장대양봉: 몸통이 길수록 높은 점수
     body = (close - open_p) / open_p * 100 if open_p else 0
     body_score = min(35.0, max(0.0, body * 3.5))
-    # 거래량: 1.8배에서 5배까지 연속
     vol_score_p1 = min(30.0, max(0.0, (vol_ratio - 1.8) * 9.375))
     score = int(box_score + body_score + vol_score_p1)
     score = min(100, max(0, score))
@@ -479,7 +474,12 @@ def check_p1(df):
     return {"pattern": "P1", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p2(df):
-    # P2 세분화: 돌파 25 + 눌림 25(지지 15 + 터치 10) + 재상승 50(거래량 25 + 5일선 15 + 상승률 10) = 100
+    # P2 네가 정한 3개 규칙 그대로
+    # 1. 돌파 후 3~5일 눌림
+    # 2. 눌림 때 5일선 터치 또는 10일선 터치 둘 중 하나
+    # 3. 10일선 지지 0~3% 안에 들어와야 인정
+    # + 눌림 저가 돌파가격 아래로 빠지면 탈락, 2% 봐주기 없음
+    # 돌파 25 + 눌림 25(지지 15 + 터치 10) + 재상승 50(거래량 25 + 5일선 15 + 상승 10) = 100
     if len(df) < 37:
         return None
     today = df.iloc[-1]
@@ -501,7 +501,8 @@ def check_p2(df):
     if vol_ratio < 1.5:
         return None
     found = None
-    for offset in range(2, 7):
+    # 돌파일이 4~6일 전이어야 눌림이 3~5일이 돼
+    for offset in range(4, 7):
         idx = len(df) - 1 - offset
         if idx < 30:
             continue
@@ -510,40 +511,48 @@ def check_p2(df):
         if close_break <= breakout_price:
             continue
         pull = df.iloc[idx+1:-1]
-        if len(pull) == 0 or len(pull) > 5:
+        # 1. 눌림 3~5일
+        if len(pull) < 3 or len(pull) > 5:
             continue
         pull_low = float(pull["Low"].min())
+        # 눌림 저가 돌파가격 딱 지켜야 함
         if pull_low < breakout_price:
             continue
+        # 눌림 구간에서 5일선 / 10일선 체크
         touched_ma5 = False
         touched_ma10 = False
         min_gap_ma5 = 999
         min_gap_ma10 = 999
+        ma10_support_gap = 999
         for j in range(idx+1, len(df)-1):
             low_j = float(df.iloc[j]["Low"])
             ma5_j = float(ma5.iloc[j])
             ma10_j = float(ma10.iloc[j])
             close_j = float(df.iloc[j]["Close"])
+            # 5일선 터치: 저가가 5일선에 닿거나 아래
             if low_j <= ma5_j * 1.01 or close_j <= ma5_j:
                 touched_ma5 = True
-            if low_j <= ma10_j * 1.02:
-                touched_ma10 = True
+            # 10일선 지지: 저가가 10일선보다 0~3% 위에 있어야 인정
+            if ma10_j > 0:
+                gap10 = (low_j - ma10_j) / ma10_j * 100
+                if 0 <= gap10 <= 3:
+                    touched_ma10 = True
+                ma10_support_gap = min(ma10_support_gap, abs(gap10) if gap10 >= 0 else 999)
+                gap10_abs = abs(low_j - ma10_j) / ma10_j * 100
+                min_gap_ma10 = min(min_gap_ma10, gap10_abs)
             if ma5_j > 0:
                 gap5 = abs(low_j - ma5_j) / ma5_j * 100
                 min_gap_ma5 = min(min_gap_ma5, gap5)
-            if ma10_j > 0:
-                gap10 = abs(low_j - ma10_j) / ma10_j * 100
-                min_gap_ma10 = min(min_gap_ma10, gap10)
-        if not (touched_ma5 and touched_ma10):
+        # 2. 둘 중 하나만 닿아도 통과
+        if not (touched_ma5 or touched_ma10):
             continue
         if close <= breakout_price:
             continue
-        found = (breakout_price, pull_low, close_break, min_gap_ma5, min_gap_ma10)
+        found = (breakout_price, pull_low, close_break, min_gap_ma5, min_gap_ma10, touched_ma5, touched_ma10)
         break
     if found is None:
         return None
-    breakout_price, pull_low, close_break, min_gap_ma5, min_gap_ma10 = found
-    # 돌파 25점 세분화
+    breakout_price, pull_low, close_break, min_gap_ma5, min_gap_ma10, touched_ma5, touched_ma10 = found
     break_strength = (close_break - breakout_price) / breakout_price * 100 if breakout_price else 0
     if break_strength >= 5:
         break_score = 25
@@ -553,7 +562,6 @@ def check_p2(df):
         break_score = 20
     else:
         break_score = 15
-    # 눌림 지지 15점 세분화
     support_gap = (pull_low - breakout_price) / breakout_price * 100 if breakout_price else 0
     if support_gap >= 4:
         support_score = 15
@@ -563,7 +571,6 @@ def check_p2(df):
         support_score = 11
     else:
         support_score = 9
-    # 눌림 터치 10점 세분화: 딱 붙을수록 높은 점수
     def touch_score(gap):
         if gap <= 0.5:
             return 5
@@ -575,8 +582,13 @@ def check_p2(df):
             return 2
         else:
             return 1
-    touch_score = touch_score(min_gap_ma5) + touch_score(min_gap_ma10)
-    # 재상승 거래량 25점 세분화
+    # 둘 중 하나만 닿아도 통과지만, 둘 다 닿으면 만점
+    if touched_ma5 and touched_ma10:
+        touch_score_val = touch_score(min_gap_ma5) + touch_score(min_gap_ma10)
+    elif touched_ma5:
+        touch_score_val = touch_score(min_gap_ma5) + 2
+    else:
+        touch_score_val = touch_score(min_gap_ma10) + 2
     if vol_ratio >= 3.0:
         vol_score = 25
     elif vol_ratio >= 2.5:
@@ -587,7 +599,6 @@ def check_p2(df):
         vol_score = 16
     else:
         vol_score = 12
-    # 5일선 재돌파 15점 세분화
     ma5_gap = (close - ma5_today) / ma5_today * 100 if ma5_today else 0
     if ma5_gap >= 3:
         ma5_score = 15
@@ -597,7 +608,6 @@ def check_p2(df):
         ma5_score = 10
     else:
         ma5_score = 7
-    # 오늘 상승률 10점 세분화
     if change_rate >= 5:
         chg_score = 10
     elif change_rate >= 3:
@@ -608,9 +618,10 @@ def check_p2(df):
         chg_score = 5
     else:
         chg_score = 3
-    score = int(break_score + support_score + touch_score + vol_score + ma5_score + chg_score)
+    score = int(break_score + support_score + touch_score_val + vol_score + ma5_score + chg_score)
     score = min(100, max(0, score))
-    reason = f"30일 고점 {int(breakout_price)}원 돌파 {break_score}점, 눌림 지지 {support_score}점 + 터치 {touch_score}점, 재상승 거래량 {vol_score}점 + 5일선 {ma5_score}점 + 상승 {chg_score}점, 거래량 {vol_ratio:.2f}배"
+    touch_txt = "5일선+10일선" if (touched_ma5 and touched_ma10) else ("5일선" if touched_ma5 else "10일선")
+    reason = f"30일 고점 {int(breakout_price)}원 돌파 후 3~5일 눌림 저가 {int(pull_low)}원 지지, {touch_txt} 터치, 5일선 재돌파, 거래량 {vol_ratio:.2f}배"
     return {"pattern": "P2", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p3(df):
@@ -651,7 +662,6 @@ def check_p3(df):
     vol_ratio = volume / avg20_vol if avg20_vol else 0
     if vol_ratio < 1.5:
         return None
-    # P3 세분화: 저점 일치 + 봉우리 + 목선 돌파 + 거래량 연속
     diff_score = min(20.0, max(0.0, (2 - diff) * 10))
     peak_score = min(30.0, max(0.0, (peak_rate - 15) * 2))
     base = calc_score_base(vol_ratio, change_rate)
@@ -701,7 +711,6 @@ def check_p4(df):
     vol_ratio = volume / avg20_vol if avg20_vol else 0
     if vol_ratio < 1.5:
         return None
-    # P4 세분화: 밴드폭이 좁을수록 높은 점수
     width_score = min(35.0, max(0.0, (0.08 - avg_width) * 437.5))
     narrow_score = min(15.0, max(0.0, count_narrow * 1.5))
     base = calc_score_base(vol_ratio, change_rate)
@@ -745,7 +754,6 @@ def check_p5(df, is_kospi200):
     if vol_ratio < 1.0:
         return None
     base = calc_score_base(vol_ratio, change_rate)
-    # 하단에서 얼마나 정확히 터치했는지로 세분화
     touch_gap = abs(float(df.iloc[-2]["Low"]) - lower_env) / lower_env * 100 if lower_env else 0
     touch_score = max(0.0, 15 - touch_gap * 2)
     score = int(base + touch_score)
