@@ -30,6 +30,9 @@ COMMON_AVG20_VOLUME_MIN = 30000
 COMMON_AVG20_VALUE_MIN = 500_000_000
 COMMON_MARCAP_MIN = 50_000_000_000
 
+# 배치 크기, 150개씩 가져온다. 하나씩이 아니다.
+BATCH_SIZE = 150
+
 PATTERN_NAMES = {
     "P1": "횡보 후 장대양봉",
     "P2": "전고점 돌파 후 N자형 상승",
@@ -41,7 +44,6 @@ PATTERN_NAMES = {
 def get_target_date():
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     d = now.date()
-    # 평일이면 오늘, 주말이면 금요일이 기준일
     if d.weekday() == 5:
         d = d - datetime.timedelta(days=1)
     elif d.weekday() == 6:
@@ -51,54 +53,82 @@ def get_target_date():
 def has_hangul(s):
     return any("\uac00" <= c <= "\ud7a3" for c in (s or ""))
 
+def is_valid_code(code):
+    if not code:
+        return False
+    code = str(code).strip().zfill(6)
+    if code == "000000":
+        return False
+    if len(code) != 6:
+        return False
+    if not code.isdigit():
+        return False
+    return True
+
 def yahoo_suffix(code, market):
-    if market and "KOSDAQ" in str(market).upper():
+    m = str(market).upper() if market else ""
+    if "KOSDAQ" in m:
         return ".KQ"
-    if market and "KOSPI" in str(market).upper():
-        return ".KS"
+    if "KONEX" in m:
+        return ".KQ"
     return ".KS"
 
 def get_krx_list():
     if fdr is None:
         raise RuntimeError("FinanceDataReader가 없어")
     df = fdr.StockListing("KRX")
-    # 우선주, 스팩, 리츠, ETF 등은 제외하고 일반 보통주 위주로
     out = []
     for _, r in df.iterrows():
-        code = str(r.get("Symbol", "")).strip().zfill(6)
+        raw = r.get("Symbol", "")
+        try:
+            code = str(int(raw)).zfill(6) if str(raw).strip() != "" else ""
+        except:
+            code = str(raw).strip().zfill(6)
         name = str(r.get("Name", "")).strip()
         market = str(r.get("Market", "")).strip()
-        if not code.isdigit():
+        if not is_valid_code(code):
+            continue
+        if market not in ["KOSPI", "KOSDAQ", "KONEX"]:
+            continue
+        if not name:
             continue
         if "스팩" in name or "ETF" in name or "ETN" in name:
             continue
+        if name in ["KOSPI", "KOSDAQ", "KOSPI200", "KRX"]:
+            continue
         out.append({"code": code, "name": name, "market": market})
-    return out
+    seen = set()
+    uniq = []
+    for x in out:
+        if x["code"] in seen:
+            continue
+        seen.add(x["code"])
+        uniq.append(x)
+    return uniq
 
 def get_kospi200_set():
     try:
-        if fdr is None:
-            return set()
-        df = fdr.StockListing("KOSPI200")
-        return set(str(x).strip().zfill(6) for x in df["Symbol"].tolist())
-    except:
-        pass
-    try:
-        # 대체 경로, KRX KIND에서 가져오기
-        url = "https://kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13"
-        df = pd.read_html(url, header=0)[0]
-        df.columns = [c.strip() for c in df.columns]
-        if "종목코드" in df.columns:
-            return set(str(x).strip().zfill(6) for x in df["종목코드"].tolist())
+        if fdr is not None:
+            df = fdr.StockListing("KOSPI200")
+            codes = set()
+            for v in df["Symbol"].tolist():
+                try:
+                    c = str(int(v)).zfill(6)
+                except:
+                    c = str(v).strip().zfill(6)
+                if is_valid_code(c):
+                    codes.add(c)
+            if len(codes) > 100:
+                return codes
     except:
         pass
     return set()
 
 def fetch_market_caps_batch(codes_suffix_list):
-    # codes_suffix_list: [(code, yahoo_symbol), ...] -> {code: marcap}
     result = {}
-    for i in range(0, len(codes_suffix_list), 100):
-        chunk = codes_suffix_list[i:i+100]
+    codes_suffix_list = [(c, s) for c, s in codes_suffix_list if is_valid_code(c)]
+    for i in range(0, len(codes_suffix_list), BATCH_SIZE):
+        chunk = codes_suffix_list[i:i+BATCH_SIZE]
         syms = ",".join([s for _, s in chunk])
         try:
             url = f"https://query1.finance.yahoo.com/v6/finance/quote?symbols={syms}&lang=ko-KR"
@@ -120,9 +150,10 @@ def fetch_market_caps_batch(codes_suffix_list):
     return result
 
 def fetch_korean_name_batch(codes):
-    # 최종 선정된 종목만 한글 이름으로 고쳐, 전체를 다 부르면 느려져
     out = {}
     for code in codes:
+        if not is_valid_code(code):
+            continue
         try:
             for suffix in [".KS", ".KQ"]:
                 sym = f"{code}{suffix}"
@@ -149,19 +180,20 @@ def load_price_history():
     return pd.DataFrame(columns=["date", "code", "close", "volume", "open", "high", "low"])
 
 def update_price_history(krx_list, target_date):
-    # 첫날은 120일치, 그 다음부터는 오늘 하루만 추가
     hist = load_price_history()
     if len(hist) > 0 and target_date in set(hist["date"].astype(str).tolist()):
         return hist
-    # 오늘 데이터가 없으면 150개씩 배치로 받아서 오늘 하루만 추가
     all_rows = []
-    codes = [x["code"] for x in krx_list]
+    codes = [x["code"] for x in krx_list if is_valid_code(x["code"])]
     code_to_market = {x["code"]: x["market"] for x in krx_list}
-    for i in range(0, len(codes), 150):
-        chunk = codes[i:i+150]
+    # 150개씩 배치로 오늘 하루만 추가
+    for i in range(0, len(codes), BATCH_SIZE):
+        chunk = codes[i:i+BATCH_SIZE]
         syms = [f"{c}{yahoo_suffix(c, code_to_market.get(c, ''))}" for c in chunk]
         try:
             data = yf.download(syms, period="5d", interval="1d", group_by="ticker", auto_adjust=False, progress=False, threads=True)
+            if data is None or len(data) == 0:
+                continue
             for code, sym in zip(chunk, syms):
                 try:
                     if len(syms) == 1:
@@ -172,10 +204,10 @@ def update_price_history(krx_list, target_date):
                         sub = data[sym]
                     if sub is None or len(sub) == 0:
                         continue
-                    # 마지막 거래일 행
-                    last = sub.dropna(subset=["Close"]).tail(1)
-                    if len(last) == 0:
+                    sub = sub.dropna(subset=["Close"])
+                    if len(sub) == 0:
                         continue
+                    last = sub.tail(1)
                     row = last.iloc[0]
                     close = float(row["Close"])
                     volume = int(row["Volume"]) if not pd.isna(row["Volume"]) else 0
@@ -189,12 +221,10 @@ def update_price_history(krx_list, target_date):
                     continue
         except:
             continue
-        time.sleep(0.3)
+        time.sleep(0.2)
     if all_rows:
         new_df = pd.DataFrame(all_rows)
         if len(hist) == 0:
-            # 첫날은 120일치가 필요하지만, 오늘 하루만 있어도 패턴 계산용으로는 120일 히스토리를 별도로 다운로드
-            # 여기서는 오늘치만 저장하고, 패턴 계산용 120일 히스토리는 fetch_120d_history에서 따로 처리
             hist = new_df
         else:
             hist = pd.concat([hist, new_df], ignore_index=True)
@@ -202,15 +232,20 @@ def update_price_history(krx_list, target_date):
     return hist
 
 def fetch_120d_history(krx_list):
-    # 패턴 계산용 120일치, 150개씩 배치
     out = {}
-    codes = [x["code"] for x in krx_list]
+    codes = [x["code"] for x in krx_list if is_valid_code(x["code"])]
     code_to_market = {x["code"]: x["market"] for x in krx_list}
-    for i in range(0, len(codes), 150):
-        chunk = codes[i:i+150]
+    total_batches = (len(codes) + BATCH_SIZE - 1) // BATCH_SIZE
+    # 150개씩 배치로 120일치 가져온다
+    for bi in range(total_batches):
+        i = bi * BATCH_SIZE
+        chunk = codes[i:i+BATCH_SIZE]
         syms = [f"{c}{yahoo_suffix(c, code_to_market.get(c, ''))}" for c in chunk]
+        print(f"히스토리 {bi+1}/{total_batches} 받는 중, 150개씩, 지금까지 {len(out)}개")
         try:
             data = yf.download(syms, period="120d", interval="1d", group_by="ticker", auto_adjust=False, progress=False, threads=True)
+            if data is None or len(data) == 0:
+                continue
             for code, sym in zip(chunk, syms):
                 try:
                     if len(syms) == 1:
@@ -237,10 +272,10 @@ def fetch_120d_history(krx_list):
                     continue
         except:
             continue
+        time.sleep(0.2)
     return out
 
 def check_common_conditions(df, close, volume, market_cap):
-    # 패턴 통과해도 아래 5개 중 하나라도 미달이면 탈락
     today_value = close * volume
     if today_value < COMMON_TODAY_VALUE_MIN:
         return False, f"당일 거래대금 {int(today_value/100000000)}억 미달"
@@ -260,9 +295,7 @@ def check_common_conditions(df, close, volume, market_cap):
     return True, "공통 통과"
 
 def calc_score_base(volume_ratio, change_rate):
-    # 기본 40점 + 거래량, 등락률로 최대 60점, 종목마다 다르게
     s = 40
-    # 거래량 배수, 최대 25점
     if volume_ratio >= 5:
         s += 25
     elif volume_ratio >= 3:
@@ -273,7 +306,6 @@ def calc_score_base(volume_ratio, change_rate):
         s += 10
     elif volume_ratio >= 1.2:
         s += 5
-    # 등락률, 최대 20점
     if change_rate >= 10:
         s += 20
     elif change_rate >= 7:
@@ -287,7 +319,6 @@ def calc_score_base(volume_ratio, change_rate):
     return s
 
 def check_p1(df):
-    # 횡보 후 장대양봉
     if len(df) < 31:
         return None
     today = df.iloc[-1]
@@ -297,7 +328,6 @@ def check_p1(df):
     volume = float(today["Volume"])
     prev_close = float(df.iloc[-2]["Close"])
     change_rate = (close - prev_close) / prev_close * 100 if prev_close else 0
-    # 30일 박스, 고저폭 20% 이내로 횡보
     box_high = float(prev30["High"].max())
     box_low = float(prev30["Low"].min())
     if box_low <= 0:
@@ -307,12 +337,10 @@ def check_p1(df):
         return None
     if close <= box_high:
         return None
-    # 장대양봉, 양봉, 3% 이상 상승
     if close <= open_p:
         return None
     if change_rate < 3:
         return None
-    # 거래량 1.8배 이상
     avg20_vol = float(df.iloc[-21:-1]["Volume"].mean())
     if avg20_vol <= 0:
         return None
@@ -328,7 +356,6 @@ def check_p1(df):
     return {"pattern": "P1", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p2(df):
-    # 전고점 돌파 후 N자형 상승
     if len(df) < 61:
         return None
     today = df.iloc[-1]
@@ -338,18 +365,10 @@ def check_p2(df):
     change_rate = (close - prev_close) / prev_close * 100 if prev_close else 0
     if change_rate < 1:
         return None
-    # 60일 전고점
     high60 = float(df.iloc[-61:-1]["High"].max())
-    if close <= high60 * 1.0:
-        # 오늘 전고점 돌파해야 함, 1% 이상은 아니어도 돌파 자체는 필요
-        if close <= high60:
-            return None
-    # N자, 직전 5일 중 눌림이 있었는지
-    last5_low = float(df.iloc[-6:-1]["Low"].min())
-    last5_high = float(df.iloc[-6:-1]["High"].max())
-    if last5_low <= 0:
+    if close <= high60:
         return None
-    # 눌림 후 재상승, 최근 저점 대비 오늘 3% 이상
+    last5_low = float(df.iloc[-6:-1]["Low"].min())
     if close < last5_low * 1.03:
         return None
     avg20_vol = float(df.iloc[-21:-1]["Volume"].mean())
@@ -363,7 +382,6 @@ def check_p2(df):
     return {"pattern": "P2", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p3(df):
-    # 쌍바닥 형성 후 상승, 가운데 봉우리 15% 이상이 핵심
     if len(df) < 41:
         return None
     today = df.iloc[-1]
@@ -373,20 +391,16 @@ def check_p3(df):
     change_rate = (close - prev_close) / prev_close * 100 if prev_close else 0
     if change_rate < 1:
         return None
-    # 최근 40일에서 저점1, 봉우리, 저점2 찾기
     window = df.iloc[-41:-1].copy()
-    # 저점1은 앞 20일 중 최저, 저점2는 뒤 20일 중 최저
     low1_idx = window.iloc[:20]["Low"].idxmin()
     low1 = float(window.loc[low1_idx, "Low"])
     low2_idx = window.iloc[20:]["Low"].idxmin()
     low2 = float(window.loc[low2_idx, "Low"])
     if low1 <= 0 or low2 <= 0:
         return None
-    # 저점 차이 2% 이내
     diff = abs(low2 - low1) / low1 * 100
     if diff > 2:
         return None
-    # 가운데 봉우리, low1과 low2 사이 최고가
     try:
         pos1 = window.index.get_loc(low1_idx)
         pos2 = window.index.get_loc(low2_idx)
@@ -399,7 +413,6 @@ def check_p3(df):
     peak_rate = (peak - base_low) / base_low * 100 if base_low else 0
     if peak_rate < 15:
         return None
-    # 목선 3% 돌파, 목선 = 봉우리
     if close < peak * 1.03:
         return None
     avg20_vol = float(df.iloc[-21:-1]["Volume"].mean())
@@ -414,7 +427,6 @@ def check_p3(df):
     return {"pattern": "P3", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p4(df):
-    # 볼린저 스퀴즈
     if len(df) < 31:
         return None
     today = df.iloc[-1]
@@ -427,13 +439,11 @@ def check_p4(df):
         return None
     if close <= open_p:
         return None
-    # 20일 이동평균, 볼린저 밴드
     closes = df["Close"].astype(float)
     ma20 = closes.rolling(20).mean()
     std20 = closes.rolling(20).std()
     upper = ma20 + 2 * std20
     lower = ma20 - 2 * std20
-    # 밴드폭 = (상단 - 하단) / 중간
     width = (upper - lower) / ma20
     if len(width) < 11:
         return None
@@ -447,11 +457,9 @@ def check_p4(df):
         return None
     if count_narrow < 5:
         return None
-    # 상단 1% 돌파
     upper_today = float(upper.iloc[-1])
     if close < upper_today * 1.01:
         return None
-    # 20일선 위
     ma20_today = float(ma20.iloc[-1])
     if close < ma20_today:
         return None
@@ -467,7 +475,6 @@ def check_p4(df):
     return {"pattern": "P4", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p5(df, is_kospi200):
-    # 엔벨로프 하단 반등, KOSPI200만
     if not is_kospi200:
         return None
     if len(df) < 31:
@@ -486,8 +493,6 @@ def check_p5(df, is_kospi200):
     ma20 = closes.rolling(20).mean()
     ma20_today = float(ma20.iloc[-1])
     lower_env = ma20_today * 0.90
-    upper_env = ma20_today * 1.10
-    # 최근 3일 중 하단 터치
     touched = False
     for i in range(-4, -1):
         low_i = float(df.iloc[i]["Low"])
@@ -495,7 +500,6 @@ def check_p5(df, is_kospi200):
             touched = True
             break
     if not touched:
-        # 오늘 저점이 하단 근처여도 인정
         if float(today["Low"]) > lower_env * 1.02:
             return None
     if close < lower_env:
@@ -514,23 +518,26 @@ def main():
     target_date = get_target_date()
     print(f"기준일: {target_date}")
     krx_list = get_krx_list()
-    print(f"전체 종목: {len(krx_list)}")
+    print(f"전체 종목: {len(krx_list)}개, 000000 제외 완료")
     kospi200 = get_kospi200_set()
-    print(f"KOSPI200: {len(kospi200)}")
-    # 가격 히스토리, 오늘 하루만 추가
+    print(f"KOSPI200 공식 목록: {len(kospi200)}개")
     update_price_history(krx_list, target_date)
-    # 패턴 계산용 120일 히스토리
     hist_map = fetch_120d_history(krx_list)
-    print(f"히스토리 확보: {len(hist_map)}")
-    # 시가총액, 배치로
+    print(f"히스토리 확보: {len(hist_map)}개")
+    if len(hist_map) < 1000:
+        print("히스토리가 너무 적어. 야후가 막았을 수 있어. 5분 뒤 다시 돌려봐.")
     codes_suffix = []
-    code_to_market = {x["code"]: x["market"] for x in krx_list}
     for x in krx_list:
         code = x["code"]
         sym = f"{code}{yahoo_suffix(code, x['market'])}"
         codes_suffix.append((code, sym))
     marcap_map = fetch_market_caps_batch(codes_suffix)
     print("시가총액 확보 완료")
+    if len(kospi200) < 100:
+        kospi_codes = [x["code"] for x in krx_list if x["market"] == "KOSPI"]
+        kospi_codes_sorted = sorted(kospi_codes, key=lambda c: marcap_map.get(c, 0), reverse=True)[:200]
+        kospi200 = set(kospi_codes_sorted)
+        print(f"KOSPI200 대체: 시총 상위 200개 KOSPI로 잡았어, {len(kospi200)}개")
     results = []
     excluded_common = 0
     for item in krx_list:
@@ -542,14 +549,8 @@ def main():
         today = df.iloc[-1]
         close = float(today["Close"])
         volume = float(today["Volume"])
-        # 패턴 검사, 하나라도 통과하면
         found = None
-        for fn, is_p5 in [
-            (check_p1, False),
-            (check_p2, False),
-            (check_p3, False),
-            (check_p4, False),
-        ]:
+        for fn in [check_p1, check_p2, check_p3, check_p4]:
             r = fn(df)
             if r is not None:
                 found = r
@@ -560,13 +561,11 @@ def main():
                 found = r5
         if found is None:
             continue
-        # 공통 거래 조건, 패턴 통과해도 미달이면 탈락
         marcap = marcap_map.get(code, 0)
         ok, why = check_common_conditions(df, close, volume, marcap)
         if not ok:
             excluded_common += 1
             continue
-        prev_close = float(df.iloc[-2]["Close"])
         change_rate = found["change_rate"]
         results.append({
             "code": code,
@@ -583,9 +582,7 @@ def main():
             "today_volume": int(volume),
             "marcap": int(marcap),
         })
-    # 점수 높은 순
     results = sorted(results, key=lambda x: x["score"], reverse=True)
-    # 최종 종목만 한글 이름 고치기
     final_codes = [r["code"] for r in results]
     name_fix = fetch_korean_name_batch(final_codes)
     for r in results:
@@ -596,7 +593,6 @@ def main():
     out = {"date": target_date, "total": len(krx_list), "stocks": results, "counts": counts}
     with open(RESULT_PATH, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
-    # 히스토리 누적
     hist_list = []
     if os.path.exists(HISTORY_PATH):
         try:
