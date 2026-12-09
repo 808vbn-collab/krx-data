@@ -23,14 +23,12 @@ PRICE_HISTORY_PATH = os.path.join(DATA_DIR, "price_history.csv")
 
 YAHOO_HEADERS = {"User-Agent": "Mozilla/5.0"}
 
-# 공통 거래 조건, 패턴 통과해도 하나라도 미달이면 탈락
 COMMON_TODAY_VALUE_MIN = 500_000_000
 COMMON_TODAY_VOLUME_MIN = 30000
 COMMON_AVG20_VOLUME_MIN = 30000
 COMMON_AVG20_VALUE_MIN = 500_000_000
 COMMON_MARCAP_MIN = 50_000_000_000
 
-# 배치 크기, 150개씩 가져온다. 하나씩이 아니다.
 BATCH_SIZE = 150
 
 PATTERN_NAMES = {
@@ -65,45 +63,162 @@ def is_valid_code(code):
         return False
     return True
 
+def normalize_market(m):
+    s = str(m).upper() if m is not None else ""
+    if "KOSDAQ" in s or "코스닥" in s or "KQ" in s:
+        return "KOSDAQ"
+    if "KONEX" in s or "코넥스" in s:
+        return "KONEX"
+    if "KOSPI" in s or "유가" in s or "STOCK" in s:
+        return "KOSPI"
+    return "KOSPI"
+
 def yahoo_suffix(code, market):
-    m = str(market).upper() if market else ""
-    if "KOSDAQ" in m:
+    m = normalize_market(market)
+    if m == "KOSDAQ":
         return ".KQ"
-    if "KONEX" in m:
+    if m == "KONEX":
         return ".KQ"
     return ".KS"
 
-def get_krx_list():
-    if fdr is None:
-        raise RuntimeError("FinanceDataReader가 없어")
-    df = fdr.StockListing("KRX")
+def _parse_fdr_df(df):
     out = []
+    if df is None or len(df) == 0:
+        return out
+    cols = list(df.columns)
+    # 코드 컬럼 찾기
+    code_col = None
+    for c in ["Symbol", "Code", "종목코드", "code", "종목 코드"]:
+        if c in cols:
+            code_col = c
+            break
+    name_col = None
+    for c in ["Name", "종목명", "회사명", "name", "회사 이름"]:
+        if c in cols:
+            name_col = c
+            break
+    market_col = None
+    for c in ["Market", "시장구분", "시장", "market", "MarketType"]:
+        if c in cols:
+            market_col = c
+            break
+    if code_col is None or name_col is None:
+        print(f"fdr 컬럼을 못 찾았어: {cols}")
+        return out
     for _, r in df.iterrows():
-        raw = r.get("Symbol", "")
+        raw = r.get(code_col, "")
+        if pd.isna(raw):
+            continue
         try:
-            code = str(int(raw)).zfill(6) if str(raw).strip() != "" else ""
+            code = str(int(float(raw))).zfill(6) if str(raw).strip() != "" else ""
         except:
             code = str(raw).strip().zfill(6)
-        name = str(r.get("Name", "")).strip()
-        market = str(r.get("Market", "")).strip()
         if not is_valid_code(code):
             continue
-        if market not in ["KOSPI", "KOSDAQ", "KONEX"]:
-            continue
-        if not name:
+        name = str(r.get(name_col, "")).strip()
+        if not name or name == "nan":
             continue
         if "스팩" in name or "ETF" in name or "ETN" in name:
             continue
-        if name in ["KOSPI", "KOSDAQ", "KOSPI200", "KRX"]:
-            continue
+        market_raw = r.get(market_col, "KOSPI") if market_col else "KOSPI"
+        market = normalize_market(market_raw)
         out.append({"code": code, "name": name, "market": market})
+    return out
+
+def _fetch_kind_market(market_type, market_name):
+    # KIND 직접 다운로드, fdr가 안 될 때 예비
+    url = f"https://kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13&marketType={market_type}"
+    try:
+        dfs = pd.read_html(url, header=0)
+        if not dfs:
+            return []
+        df = dfs[0]
+        df.columns = [str(c).strip() for c in df.columns]
+        out = []
+        code_col = None
+        name_col = None
+        for c in df.columns:
+            if "종목코드" in c or "코드" in c:
+                code_col = c
+            if "회사명" in c or "종목명" in c:
+                name_col = c
+        if code_col is None or name_col is None:
+            return []
+        for _, r in df.iterrows():
+            raw = r.get(code_col, "")
+            if pd.isna(raw):
+                continue
+            try:
+                code = str(int(float(raw))).zfill(6)
+            except:
+                code = str(raw).strip().zfill(6)
+            if not is_valid_code(code):
+                continue
+            name = str(r.get(name_col, "")).strip()
+            if not name or name == "nan":
+                continue
+            out.append({"code": code, "name": name, "market": market_name})
+        print(f"KIND {market_name}: {len(out)}개")
+        return out
+    except Exception as e:
+        print(f"KIND {market_name} 실패: {e}")
+        return []
+
+def get_krx_list():
+    # 1. FinanceDataReader KRX 먼저
+    if fdr is not None:
+        try:
+            df = fdr.StockListing("KRX")
+            print(f"fdr KRX rows: {len(df)}, cols: {list(df.columns)}")
+            out = _parse_fdr_df(df)
+            print(f"fdr KRX 파싱 후: {len(out)}개")
+            if len(out) > 1000:
+                seen = set()
+                uniq = []
+                for x in out:
+                    if x["code"] in seen:
+                        continue
+                    seen.add(x["code"])
+                    uniq.append(x)
+                return uniq
+        except Exception as e:
+            print(f"fdr KRX 실패: {e}")
+        # 2. KOSPI, KOSDAQ, KONEX 따로 받기
+        try:
+            combined = []
+            for mkt in ["KOSPI", "KOSDAQ", "KONEX"]:
+                try:
+                    df2 = fdr.StockListing(mkt)
+                    part = _parse_fdr_df(df2)
+                    print(f"fdr {mkt}: {len(part)}개")
+                    combined.extend(part)
+                except Exception as e2:
+                    print(f"fdr {mkt} 실패: {e2}")
+            if len(combined) > 1000:
+                seen = set()
+                uniq = []
+                for x in combined:
+                    if x["code"] in seen:
+                        continue
+                    seen.add(x["code"])
+                    uniq.append(x)
+                return uniq
+        except Exception as e:
+            print(f"fdr 분리 실패: {e}")
+    # 3. KIND 직접 다운로드, fdr가 다 안 될 때
+    print("KIND 직접 다운로드로 넘어갈게")
+    all_out = []
+    all_out.extend(_fetch_kind_market("stockMkt", "KOSPI"))
+    all_out.extend(_fetch_kind_market("kosdaqMkt", "KOSDAQ"))
+    all_out.extend(_fetch_kind_market("konexMkt", "KONEX"))
     seen = set()
     uniq = []
-    for x in out:
+    for x in all_out:
         if x["code"] in seen:
             continue
         seen.add(x["code"])
         uniq.append(x)
+    print(f"KIND 합계: {len(uniq)}개")
     return uniq
 
 def get_kospi200_set():
@@ -186,7 +301,6 @@ def update_price_history(krx_list, target_date):
     all_rows = []
     codes = [x["code"] for x in krx_list if is_valid_code(x["code"])]
     code_to_market = {x["code"]: x["market"] for x in krx_list}
-    # 150개씩 배치로 오늘 하루만 추가
     for i in range(0, len(codes), BATCH_SIZE):
         chunk = codes[i:i+BATCH_SIZE]
         syms = [f"{c}{yahoo_suffix(c, code_to_market.get(c, ''))}" for c in chunk]
@@ -236,7 +350,6 @@ def fetch_120d_history(krx_list):
     codes = [x["code"] for x in krx_list if is_valid_code(x["code"])]
     code_to_market = {x["code"]: x["market"] for x in krx_list}
     total_batches = (len(codes) + BATCH_SIZE - 1) // BATCH_SIZE
-    # 150개씩 배치로 120일치 가져온다
     for bi in range(total_batches):
         i = bi * BATCH_SIZE
         chunk = codes[i:i+BATCH_SIZE]
