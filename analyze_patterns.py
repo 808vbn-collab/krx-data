@@ -1,231 +1,265 @@
-import os, json, sys, argparse, datetime, requests, concurrent.futures
+import os
+import json
+import datetime
+from zoneinfo import ZoneInfo
+import pandas as pd
+import numpy as np
+import FinanceDataReader as fdr
 
-KST = datetime.timezone(datetime.timedelta(hours=9))
-HEADERS = {"User-Agent": "Mozilla/5.0"}
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
+os.makedirs(DATA_DIR, exist_ok=True)
 
-def log(msg):
-    print(msg, flush=True)
+KST = ZoneInfo("Asia/Seoul")
 
-def get_kst_today():
-    return datetime.datetime.now(KST).date()
+SCORES = {"P1": 72, "P2": 78, "P3": 74, "P4": 76, "P5": 70}
+PATTERN_NAMES = {
+    "P1": "횡보 후 장대양봉",
+    "P2": "전고점 돌파 후 N자형 상승",
+    "P3": "쌍바닥 형성 후 상승",
+    "P4": "볼린저 스퀴즈",
+    "P5": "엔벨로프 하단 반등",
+}
 
-def yahoo_symbol(code):
-    code = str(code).strip().zfill(6)
-    return code
+def prev_trading_day(d):
+    d = d - datetime.timedelta(days=1)
+    while d.weekday() >= 5:
+        d = d - datetime.timedelta(days=1)
+    return d
 
-def fetch_history(code, target_date):
-    # target_date까지 90일치 야후 일봉만 가져와. 종가, 거래량 둘 다 같은 일봉에서 가져와서 기준이 안 틀어져.
-    try:
-        sym = yahoo_symbol(code)
-        for suffix in [".KS", ".KQ"]:
-            try:
-                end_dt = datetime.datetime.combine(target_date + datetime.timedelta(days=1), datetime.time(0, 0), tzinfo=KST)
-                start_dt = end_dt - datetime.timedelta(days=95)
-                p1 = int(start_dt.timestamp())
-                p2 = int(end_dt.timestamp())
-                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}{suffix}?period1={p1}&period2={p2}&interval=1d"
-                r = requests.get(url, headers=HEADERS, timeout=8)
-                j = r.json()
-                res = j.get("chart", {}).get("result", [])
-                if not res:
-                    continue
-                ts = res[0].get("timestamp", []) or []
-                q = res[0].get("indicators", {}).get("quote", [{}])[0]
-                closes = q.get("close", []) or []
-                vols = q.get("volume", []) or []
-                rows = []
-                for t, c, v in zip(ts, closes, vols):
-                    if t is None or c is None:
-                        continue
-                    d = datetime.datetime.fromtimestamp(t, tz=datetime.timezone.utc) + datetime.timedelta(hours=9)
-                    rows.append({"date": d.strftime("%Y-%m-%d"), "close": float(c), "volume": float(v or 0)})
-                # target_date까지만 자르기
-                rows = [x for x in rows if x["date"] <= target_date.isoformat()]
-                if len(rows) >= 65 and rows[-1]["date"] == target_date.isoformat():
-                    return rows
-                # 오늘 일봉이 아직 안 들어온 경우: 마지막 날짜가 target이 아니면 실패로 처리
-                if rows and rows[-1]["date"] != target_date.isoformat():
-                    return []
-                return rows
-            except:
-                continue
-    except:
-        return []
-    return []
+def get_target_date():
+    now = datetime.datetime.now(KST)
+    today = now.date()
+    # 평일 16시 이후면 오늘을 기준일로, 그 전이면 전 거래일을 기준일로
+    if today.weekday() < 5 and now.hour >= 16:
+        return today
+    if today.weekday() < 5 and now.hour < 16:
+        # 장중에는 아직 오늘 종가가 없으니 전 거래일
+        return prev_trading_day(today)
+    # 주말이면 금요일
+    return prev_trading_day(today)
 
-def ma(vals, n):
-    if len(vals) < n:
+def check_p1(df):
+    if len(df) < 31:
         return None
-    return sum(vals[-n:]) / n
-
-def check_patterns(code, name, rows, is_kospi200):
-    if len(rows) < 65:
+    last = df.iloc[-1]
+    prev = df.iloc[-31:-1]
+    box_high = prev["High"].max()
+    box_low = prev["Low"].min()
+    if box_low <= 0:
         return None
-    closes = [x["close"] for x in rows]
-    vols = [x["volume"] for x in rows]
-    today_close = closes[-1]
-    prev_close = closes[-2]
-    if prev_close == 0:
+    # 30일 박스: 고저 차 18% 이내로 횡보
+    if box_high / box_low - 1 > 0.18:
         return None
-    change = (today_close - prev_close) / prev_close * 100
-    vol_avg20 = sum(vols[-21:-1]) / 20 if len(vols) >= 21 else 0
-    vol_ratio = (vols[-1] / vol_avg20) if vol_avg20 else 0
-    ma10 = ma(closes, 10)
-    ma20 = ma(closes, 20)
-    ma60 = ma(closes, 60)
-    # P3: 하락추세 중에 이중바닥을 형성하고 상승
-    # 조건: 60>20>10, 두 바닥 간격 20일, 두번째 바닥 1%+ 높음, 중간 고점 돌파, 당일 +3%+, 거래량 1.5배+
-    try:
-        # 최근 60일에서 두 바닥 찾기: 최근 40일 안에서 가장 낮은 날을 2번째 바닥으로 보고, 그보다 20일 전후에서 1번째 바닥 찾기
-        recent = closes[-40:]
-        # 2번째 바닥: 최근 15일 중 최저
-        idx2_rel = min(range(len(recent)-15, len(recent)), key=lambda i: recent[i])
-        bottom2 = recent[idx2_rel]
-        # 1번째 바닥: 2번째 바닥보다 15~30일 전에 있는 최저
-        search_start = max(0, idx2_rel - 30)
-        search_end = max(0, idx2_rel - 15)
-        if search_end > search_start:
-            idx1_rel = min(range(search_start, search_end), key=lambda i: recent[i])
-            bottom1 = recent[idx1_rel]
-            gap = idx2_rel - idx1_rel
-            mid_high = max(recent[idx1_rel:idx2_rel+1]) if idx2_rel > idx1_rel else 0
-            trend_ok = (ma60 is not None and ma20 is not None and ma10 is not None and ma60 > ma20 > ma10)
-            gap_ok = (gap >= 15 and gap <= 35)
-            second_higher_ok = (bottom2 >= bottom1 * 1.01)
-            breakout_ok = (today_close > mid_high) if mid_high else False
-            plus3_ok = (change >= 3.0)
-            vol_ok = (vol_ratio >= 1.5)
-            if trend_ok and gap_ok and second_higher_ok and breakout_ok and plus3_ok and vol_ok:
-                return {"code": code, "name": name, "pattern": "P3", "pattern_name": "쌍바닥 형성 후 상승", "score": 85, "close": int(round(today_close)), "change_rate": round(change, 2), "volume_ratio": round(vol_ratio, 2), "is_kospi200": is_kospi200, "reason": f"이중바닥 돌파, 60>20>10, 간격 {gap}일, 거래량 {vol_ratio:.1f}배"}
-    except:
-        pass
-    # P1: 횡보 후 장대양봉
-    try:
-        last30 = closes[-31:-1]
-        if last30:
-            box_high = max(last30)
-            box_low = min(last30)
-            box_range = (box_high - box_low) / box_low * 100 if box_low else 999
-            if box_range <= 12 and change >= 3.0 and vol_ratio >= 2.0 and today_close > box_high:
-                return {"code": code, "name": name, "pattern": "P1", "pattern_name": "횡보 후 장대양봉", "score": 72, "close": int(round(today_close)), "change_rate": round(change, 2), "volume_ratio": round(vol_ratio, 2), "is_kospi200": is_kospi200, "reason": f"30일 박스 돌파, 거래량 {vol_ratio:.1f}배"}
-    except:
-        pass
-    # P2: 전고점 돌파 후 N자형
-    try:
-        high60 = max(closes[-61:-1]) if len(closes) >= 61 else 0
-        if high60 and today_close > high60 and change >= 2.0:
-            # 눌림이 있었는지: 최근 10일 중 한 번이라도 3% 이상 눌렸는지
-            pull = min(closes[-11:-1]) if len(closes) >= 11 else today_close
-            if pull < high60 * 0.98:
-                return {"code": code, "name": name, "pattern": "P2", "pattern_name": "전고점 돌파 후 N자형 상승", "score": 78, "close": int(round(today_close)), "change_rate": round(change, 2), "volume_ratio": round(vol_ratio, 2), "is_kospi200": is_kospi200, "reason": "전고점 돌파 후 N자형"}
-    except:
-        pass
-    # P4: 볼린저 스퀴즈
-    try:
-        if len(closes) >= 20:
-            import statistics
-            m20 = sum(closes[-20:]) / 20
-            sd = statistics.pstdev(closes[-20:])
-            upper = m20 + 2 * sd
-            lower = m20 - 2 * sd
-            width = (upper - lower) / m20 * 100 if m20 else 999
-            prev_width_vals = []
-            for i in range(5):
-                seg = closes[-25+i:-5+i] if len(closes) >= 25 else []
-                if len(seg) >= 20:
-                    mm = sum(seg[-20:]) / 20
-                    sdd = statistics.pstdev(seg[-20:])
-                    prev_width_vals.append((mm + 2*sdd - (mm - 2*sdd)) / mm * 100 if mm else 999)
-            avg_prev_width = sum(prev_width_vals) / len(prev_width_vals) if prev_width_vals else width
-            if width < avg_prev_width * 0.9 and today_close > upper:
-                return {"code": code, "name": name, "pattern": "P4", "pattern_name": "볼린저 스퀴즈", "score": 76, "close": int(round(today_close)), "change_rate": round(change, 2), "volume_ratio": round(vol_ratio, 2), "is_kospi200": is_kospi200, "reason": "볼린저 밴드 축소 후 상단 돌파"}
-    except:
-        pass
-    # P5: 엔벨로프 하단 반등, KOSPI200만
-    try:
-        if is_kospi200 and len(closes) >= 20:
-            m20 = sum(closes[-20:]) / 20
-            lower_env = m20 * 0.92
-            upper_env = m20 * 1.08
-            # 최근 5일 중 하단에 닿은 적 있고 오늘 반등
-            touched = any(c <= lower_env * 1.02 for c in closes[-6:-1])
-            if touched and today_close > prev_close and change >= 1.5 and today_close > lower_env:
-                return {"code": code, "name": name, "pattern": "P5", "pattern_name": "엔벨로프 하단 반등", "score": 70, "close": int(round(today_close)), "change_rate": round(change, 2), "volume_ratio": round(vol_ratio, 2), "is_kospi200": is_kospi200, "reason": "엔벨로프 하단 반등"}
-    except:
-        pass
-    return None
+    avg_vol = prev["Volume"].mean()
+    if avg_vol == 0:
+        return None
+    vol_ratio = last["Volume"] / avg_vol
+    if vol_ratio < 1.8:
+        return None
+    body_rate = (last["Close"] - last["Open"]) / last["Open"] if last["Open"] else 0
+    if body_rate < 0.03:
+        return None
+    if last["Close"] <= box_high:
+        return None
+    change = (last["Close"] - df.iloc[-2]["Close"]) / df.iloc[-2]["Close"] * 100 if df.iloc[-2]["Close"] else 0
+    reason = f"30일 박스 {int(box_low):,}~{int(box_high):,} 돌파, 거래량 {vol_ratio:.1f}배, 장대양봉 {body_rate*100:.1f}%"
+    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
 
-def load_krx_list():
-    for p in [os.path.join(DATA_DIR, "krx_list.csv"), os.path.join(BASE, "krx_list.csv")]:
-        if os.path.exists(p):
-            import csv
-            out = []
-            with open(p, encoding="utf-8-sig") as f:
-                r = csv.DictReader(f)
-                for row in r:
-                    code = (row.get("code") or row.get("종목코드") or row.get("Code") or "").strip()
-                    name = (row.get("name") or row.get("종목명") or row.get("Name") or "").strip()
-                    market = (row.get("market") or row.get("시장") or "").strip()
-                    if code and name:
-                        out.append({"code": code, "name": name, "is_kospi200": ("KOSPI200" in market or "200" in market)})
-            if out:
-                return out
-    log("krx_list.csv 없음")
-    return []
+def check_p2(df):
+    if len(df) < 65:
+        return None
+    last = df.iloc[-1]
+    prev1 = df.iloc[-2]
+    # 60일 고점
+    high_60 = df.iloc[-65:-6]["High"].max()
+    # 6~15일 전 어딘가에서 전고점 돌파했는지
+    broke = False
+    breakout_price = 0
+    for i in range(len(df)-16, len(df)-5):
+        if df.iloc[i]["Close"] > high_60:
+            broke = True
+            breakout_price = float(df.iloc[i]["Close"])
+            break
+    if not broke:
+        return None
+    # 눌림: 최근 5일 저점이 돌파가 근처에서 지지
+    recent_low = df.iloc[-6:-1]["Low"].min()
+    if recent_low < breakout_price * 0.97:
+        return None
+    # 오늘 다시 상승
+    if last["Close"] <= prev1["Close"]:
+        return None
+    if last["Close"] <= breakout_price:
+        return None
+    avg_vol = df.iloc[-21:-1]["Volume"].mean()
+    vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
+    change = (last["Close"] - prev1["Close"]) / prev1["Close"] * 100 if prev1["Close"] else 0
+    reason = f"전고점 {int(high_60):,} 돌파 후 눌림 지지, 오늘 재상승 {change:.1f}%"
+    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+
+def check_p3(df):
+    if len(df) < 41:
+        return None
+    last = df.iloc[-1]
+    # 첫 바닥: 40~20일 전, 두번째 바닥: 20~1일 전
+    first_window = df.iloc[-41:-21]
+    second_window = df.iloc[-21:-1]
+    low1 = first_window["Low"].min()
+    low2 = second_window["Low"].min()
+    if low1 <= 0 or low2 <= 0:
+        return None
+    # 두번째 바닥이 더 높고, 비슷해야 쌍바닥
+    if low2 < low1 * 0.98:
+        return None
+    if low2 > low1 * 1.04:
+        return None
+    # 목선: 두 바닥 사이 고점
+    mid = df.iloc[-41:-1]
+    # 첫 바닥 이후 고점
+    neck = mid["High"].max()
+    # 오늘 목선 돌파
+    if last["Close"] <= neck * 0.99:
+        return None
+    avg_vol = df.iloc[-21:-1]["Volume"].mean()
+    vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
+    change = (last["Close"] - df.iloc[-2]["Close"]) / df.iloc[-2]["Close"] * 100 if df.iloc[-2]["Close"] else 0
+    reason = f"쌍바닥 {int(low1):,} -> {int(low2):,} 형성 후 목선 {int(neck):,} 돌파"
+    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+
+def check_p4(df):
+    if len(df) < 31:
+        return None
+    last = df.iloc[-1]
+    close = df["Close"]
+    ma20 = close.rolling(20).mean()
+    std20 = close.rolling(20).std()
+    upper = ma20 + 2 * std20
+    lower = ma20 - 2 * std20
+    if pd.isna(upper.iloc[-1]) or pd.isna(ma20.iloc[-1]):
+        return None
+    # 스퀴즈: 최근 10일 밴드폭 평균이 좁아야 함
+    bw = (upper - lower) / ma20
+    if bw.iloc[-11:-1].mean() > 0.12:
+        return None
+    # 오늘 상단 돌파
+    if last["Close"] <= upper.iloc[-1]:
+        return None
+    avg_vol = df.iloc[-21:-1]["Volume"].mean()
+    vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
+    change = (last["Close"] - df.iloc[-2]["Close"]) / df.iloc[-2]["Close"] * 100 if df.iloc[-2]["Close"] else 0
+    reason = f"볼린저 밴드 축소 후 상단 {int(upper.iloc[-1]):,} 돌파"
+    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+
+def check_p5(df, is_kospi200):
+    if not is_kospi200:
+        return None
+    if len(df) < 31:
+        return None
+    last = df.iloc[-1]
+    prev1 = df.iloc[-2]
+    close = df["Close"]
+    ma20 = close.rolling(20).mean()
+    if pd.isna(ma20.iloc[-1]):
+        return None
+    lower_env = ma20.iloc[-1] * 0.90
+    # 어제 저점이 하단 근처 터치
+    if prev1["Low"] > lower_env * 1.02:
+        return None
+    # 오늘 반전 양봉
+    if last["Close"] <= prev1["Close"]:
+        return None
+    if last["Close"] <= last["Open"]:
+        return None
+    if last["Close"] <= lower_env:
+        return None
+    avg_vol = df.iloc[-21:-1]["Volume"].mean()
+    vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
+    change = (last["Close"] - prev1["Close"]) / prev1["Close"] * 100 if prev1["Close"] else 0
+    reason = f"KOSPI200, 엔벨로프 하단 {int(lower_env):,} 터치 후 반전 양봉"
+    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--date", default="")
-    args = ap.parse_args()
-    if args.date:
-        target = datetime.datetime.strptime(args.date, "%Y-%m-%d").date()
-    else:
-        target = get_kst_today()
-    now_kst = datetime.datetime.now(KST)
-    # 장 마감 전(15:35 이전)에 오늘 날짜로 돌리면 0개로 덮지 않고 그냥 멈춰. 이게 오늘 오후 수동 0개 사고의 원인 차단이야.
-    if not args.date and now_kst.time() < datetime.time(15, 35) and target == get_kst_today():
-        log(f"장 마감 전({now_kst.strftime('%H:%M')} KST)이라 저장 안 하고 멈춤. 17:10 스케줄이 저장함.")
-        return
-    # 주말이면 전날 거래일로
-    if target.weekday() >= 5:
-        while target.weekday() >= 5:
-            target -= datetime.timedelta(days=1)
-        log(f"주말이라 {target} 로 계산")
-    krx = load_krx_list()
-    if not krx:
-        log("종목 리스트 없음, 저장 안 함")
-        return
-    log(f"계산 날짜 {target}, 종목 {len(krx)}개")
-    found = []
-    failed = 0
-    def work(item):
-        rows = fetch_history(item["code"], target)
-        if not rows:
-            return None
-        return check_patterns(item["code"], item["name"], rows, item["is_kospi200"])
-    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
-        for res in ex.map(work, krx):
-            if res:
-                found.append(res)
-            else:
-                failed += 1
-    # 야후가 절반 이상 막히면 0개로 저장 안 함. 초록 0개 가짜 결과를 막는 장치야.
-    if len(krx) > 100 and len(found) == 0 and failed > len(krx) * 0.7:
-        log(f"야후 실패 {failed}/{len(krx)} 너무 많아서 저장 안 함. 다음 실행 때 다시 시도.")
-        return
-    found = sorted(found, key=lambda x: (x["pattern"], -x["score"]))
-    counts = {"P1": 0, "P2": 0, "P3": 0, "P4": 0, "P5": 0}
-    for s in found:
-        if s["pattern"] in counts:
-            counts[s["pattern"]] += 1
-    log(f"발견 {len(found)}개 counts {counts}")
-    os.makedirs(DATA_DIR, exist_ok=True)
-    result = {"date": target.isoformat(), "stocks": found, "total": len(found), "counts": counts}
+    target = get_target_date()
+    target_str = target.strftime("%Y-%m-%d")
+    print(f"기준일(달력 기준): {target_str}")
+    start = (target - datetime.timedelta(days=120)).strftime("%Y-%m-%d")
+    end = (target + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+
+    try:
+        listing = fdr.StockListing("KRX")
+    except Exception as e:
+        print(f"상장목록 실패: {e}")
+        listing = pd.DataFrame()
+
+    kospi200_codes = set()
+    if not listing.empty and "Marcap" in listing.columns:
+        try:
+            top200 = listing.sort_values("Marcap", ascending=False).head(200)
+            kospi200_codes = set(top200["Code"].astype(str).str.zfill(6).tolist())
+        except Exception as e:
+            print(f"KOSPI200 계산 실패: {e}")
+
+    stocks = []
+    scanned = 0
+    if not listing.empty:
+        for _, row in listing.iterrows():
+            try:
+                code = str(row["Code"]).zfill(6)
+                name = str(row["Name"])
+                # 우선주, 스팩 등 제외는 최소로만
+                if "스팩" in name:
+                    continue
+                df = fdr.DataReader(code, start, end)
+                if df is None or len(df) < 31:
+                    continue
+                scanned += 1
+                is_k200 = code in kospi200_codes
+                candidates = []
+                r1 = check_p1(df)
+                if r1:
+                    candidates.append(("P1", r1))
+                r2 = check_p2(df)
+                if r2:
+                    candidates.append(("P2", r2))
+                r3 = check_p3(df)
+                if r3:
+                    candidates.append(("P3", r3))
+                r4 = check_p4(df)
+                if r4:
+                    candidates.append(("P4", r4))
+                r5 = check_p5(df, is_k200)
+                if r5:
+                    candidates.append(("P5", r5))
+                if not candidates:
+                    continue
+                # 여러 패턴 맞으면 점수 높은 걸로 하나만
+                candidates.sort(key=lambda x: SCORES[x[0]], reverse=True)
+                pat, info = candidates[0]
+                last_close = int(df.iloc[-1]["Close"])
+                stocks.append({
+                    "name": name,
+                    "code": code,
+                    "pattern": pat,
+                    "pattern_name": PATTERN_NAMES[pat],
+                    "score": SCORES[pat],
+                    "close": last_close,
+                    "change_rate": info["change_rate"],
+                    "volume_ratio": info["volume_ratio"],
+                    "reason": info["reason"],
+                    "is_kospi200": bool(is_k200),
+                })
+            except Exception:
+                continue
+
+    counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1", "P2", "P3", "P4", "P5"]}
+    result = {"date": target_str, "stocks": stocks, "total": len(stocks), "counts": counts}
+    print(f"스캔 {scanned}개, 발굴 {len(stocks)}개, {counts}")
+
     with open(os.path.join(DATA_DIR, "result.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
-    # history, details 업데이트: 같은 날짜는 덮어쓰기, 다른 날짜는 유지, 0개로 덮어도 이전 날짜는 안 지움
+
+    # 히스토리: 같은 날짜 있으면 덮어쓰기, 없으면 추가
     hist_path = os.path.join(DATA_DIR, "discovery_history.json")
     hist = []
     if os.path.exists(hist_path):
@@ -234,11 +268,12 @@ def main():
                 hist = json.load(f)
         except:
             hist = []
-    hist = [h for h in hist if h.get("date") != target.isoformat()]
-    hist.append({"date": target.isoformat(), "total": len(found), "counts": counts, "stocks": found})
+    hist = [h for h in hist if h.get("date") != target_str]
+    hist.append({"date": target_str, "counts": counts, "total": len(stocks)})
     hist = sorted(hist, key=lambda x: x.get("date", ""))
     with open(hist_path, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False, indent=2)
+
     det_path = os.path.join(DATA_DIR, "discovery_details.json")
     det = []
     if os.path.exists(det_path):
@@ -247,12 +282,11 @@ def main():
                 det = json.load(f)
         except:
             det = []
-    det = [d for d in det if d.get("date") != target.isoformat()]
-    det.append({"date": target.isoformat(), "total": len(found), "counts": counts, "stocks": found})
+    det = [d for d in det if d.get("date") != target_str]
+    det.append({"date": target_str, "stocks": stocks})
     det = sorted(det, key=lambda x: x.get("date", ""))
     with open(det_path, "w", encoding="utf-8") as f:
         json.dump(det, f, ensure_ascii=False, indent=2)
-    log("저장 완료")
 
 if __name__ == "__main__":
     main()
