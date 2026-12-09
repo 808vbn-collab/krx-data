@@ -760,7 +760,8 @@ elif st.session_state.menu == "성과":
         if st.button(btn_label, use_container_width=True):
             st.session_state.show_history = not st.session_state.show_history
             st.rerun()
-    st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
+    st.caption("공통 규칙: 조건 하나라도 빠지면 제외. 패턴을 통과해도 아래 5개 중 하나라도 미달이면 탈락. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.")
+    st.caption("공통 거래 조건: 당일 거래대금 5억 이상 · 당일 거래량 3만주 이상 · 20일 평균 거래량 3만주 이상 · 20일 평균 거래대금 5억 이상 · 시가총액 500억 이상")
     st.caption("1일 = 발굴 다음 거래일 야후 일봉 종가 기준 평균 수익률, 수수료 세금 제외. 오늘 발굴된 건 내일 종가가 들어와야 뜸.")
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
     all_disc_perf = collect_all_discoveries(include_journal=False)
@@ -878,7 +879,8 @@ else:
     with t3:
         st.markdown("")
     st.markdown("<div style='height:24px;'></div>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:16px; line-height:1.6;'><b>공통 규칙: 조건 하나라도 빠지면 제외. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.</b></div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:16px; line-height:1.6;'><b>공통 규칙: 조건 하나라도 빠지면 제외. 패턴을 통과해도 아래 5개 중 하나라도 미달이면 탈락. 0개는 실패가 아니라 오늘 살 게 없다는 뜻.</b></div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:15px; line-height:1.8; margin-top:8px;'>공통 거래 조건: 당일 거래대금 5억 이상 · 당일 거래량 3만주 이상 · 20일 평균 거래량 3만주 이상 · 20일 평균 거래대금 5억 이상 · 시가총액 500억 이상</div>", unsafe_allow_html=True)
     st.markdown("<div style='height:32px;'></div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴1 · 횡보 후 장대양봉</b>: 30일 박스에서 횡보하다 거래량 터지며 장대양봉으로 돌파</div>", unsafe_allow_html=True)
     st.markdown("<div style='font-size:15px; line-height:1.8; margin-bottom:14px;'>- <b>패턴2 · 전고점 돌파 후 N자형 상승</b>: 전고점 뚫고 눌렸다가 다시 올라갈 때</div>", unsafe_allow_html=True)
