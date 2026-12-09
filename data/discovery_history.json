@@ -100,26 +100,71 @@
     "date": "2026-12-09",
     "counts": {
       "P1": 2,
-      "P2": 0,
+      "P2": 4,
       "P3": 10,
       "P4": 0,
       "P5": 2
     },
     "stocks": [
       {
+        "code": "273060",
+        "name": "와이즈버즈",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 89,
+        "reason": "30일 고점 4645원 돌파 후 3~5일 눌림 저가 4715원 지지, 5일선 터치, 5일선 재돌파, 거래량 3.25배",
+        "close": 5610,
+        "change_rate": 6.86,
+        "volume_ratio": 3.25,
+        "is_kospi200": false,
+        "today_value": 2752490400,
+        "today_volume": 490640,
+        "marcap": 55434747840
+      },
+      {
+        "code": "010280",
+        "name": "아이티센엔텍",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 88,
+        "reason": "30일 고점 6300원 돌파 후 3~5일 눌림 저가 6300원 지지, 5일선 터치, 5일선 재돌파, 거래량 20.78배",
+        "close": 8960,
+        "change_rate": 25.49,
+        "volume_ratio": 20.78,
+        "is_kospi200": false,
+        "today_value": 21665082880,
+        "today_volume": 2417978,
+        "marcap": 117743803280
+      },
+      {
         "code": "488280",
         "name": "에스투더블유",
         "pattern": "P3",
         "pattern_name": "쌍바닥 형성 후 상승",
         "score": 82,
-        "reason": "쌍바닥 저점 차이 1.03%, 봉우리 31.8% 상승 후 목선 3% 돌파, 거래량 14.43배",
+        "reason": "쌍바닥 저점 차이 1.03%, 봉우리 31.8% 상승 후 목선 3% 돌파, 거래량 14.48배",
         "close": 16100,
         "change_rate": 25.78,
-        "volume_ratio": 14.43,
+        "volume_ratio": 14.48,
         "is_kospi200": false,
-        "today_value": 105714483700,
-        "today_volume": 6566117,
-        "marcap": 164722187200
+        "today_value": 106145335800,
+        "today_volume": 6592878,
+        "marcap": 175884282780
+      },
+      {
+        "code": "004800",
+        "name": "효성",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 80,
+        "reason": "30일 고점 136600원 돌파 후 3~5일 눌림 저가 138600원 지지, 5일선 터치, 5일선 재돌파, 거래량 2.48배",
+        "close": 153100,
+        "change_rate": 2.13,
+        "volume_ratio": 2.48,
+        "is_kospi200": true,
+        "today_value": 10968390200,
+        "today_volume": 71642,
+        "marcap": 2559608230300
       },
       {
         "code": "006660",
@@ -127,14 +172,29 @@
         "pattern": "P3",
         "pattern_name": "쌍바닥 형성 후 상승",
         "score": 80,
-        "reason": "쌍바닥 저점 차이 0.22%, 봉우리 25.1% 상승 후 목선 3% 돌파, 거래량 50.04배",
+        "reason": "쌍바닥 저점 차이 0.22%, 봉우리 25.1% 상승 후 목선 3% 돌파, 거래량 50.15배",
         "close": 11810,
         "change_rate": 10.79,
-        "volume_ratio": 50.04,
+        "volume_ratio": 50.15,
         "is_kospi200": false,
-        "today_value": 37234083790,
-        "today_volume": 3152759,
-        "marcap": 112549448900
+        "today_value": 37320084210,
+        "today_volume": 3160041,
+        "marcap": 95402926360
+      },
+      {
+        "code": "011560",
+        "name": "세보엠이씨",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 76,
+        "reason": "30일 고점 22400원 돌파 후 3~5일 눌림 저가 22550원 지지, 5일선 터치, 5일선 재돌파, 거래량 1.56배",
+        "close": 24450,
+        "change_rate": 3.38,
+        "volume_ratio": 1.56,
+        "is_kospi200": false,
+        "today_value": 1427659950,
+        "today_volume": 58391,
+        "marcap": 246070876800
       },
       {
         "code": "008930",
@@ -147,9 +207,9 @@
         "change_rate": 11.32,
         "volume_ratio": 1.01,
         "is_kospi200": true,
-        "today_value": 11688844000,
-        "today_volume": 198116,
-        "marcap": 3845588742400
+        "today_value": 11692443000,
+        "today_volume": 198177,
+        "marcap": 3967886617600
       },
       {
         "code": "004310",
@@ -162,9 +222,9 @@
         "change_rate": 29.92,
         "volume_ratio": 57.83,
         "is_kospi200": false,
-        "today_value": 177845379620,
-        "today_volume": 21222599,
-        "marcap": 208000000000
+        "today_value": 177855318300,
+        "today_volume": 21223785,
+        "marcap": 268160000000
       },
       {
         "code": "064400",
@@ -177,9 +237,9 @@
         "change_rate": 2.45,
         "volume_ratio": 1.54,
         "is_kospi200": true,
-        "today_value": 241509593400,
-        "today_volume": 2622254,
-        "marcap": 8865064242000
+        "today_value": 241788472200,
+        "today_volume": 2625282,
+        "marcap": 8874752836800
       },
       {
         "code": "457190",
@@ -187,14 +247,14 @@
         "pattern": "P5",
         "pattern_name": "엔벨로프 하단 반등",
         "score": 57,
-        "reason": "KOSPI200 엔벨로프 하단 70762원 터치 후 반전 양봉, 거래량 1.53배",
+        "reason": "KOSPI200 엔벨로프 하단 70762원 터치 후 반전 양봉, 거래량 1.51배",
         "close": 88100,
         "change_rate": 1.26,
-        "volume_ratio": 1.53,
+        "volume_ratio": 1.51,
         "is_kospi200": true,
-        "today_value": 48105507300,
-        "today_volume": 546033,
-        "marcap": 2683435833600
+        "today_value": 47636022400,
+        "today_volume": 540704,
+        "marcap": 2644151300000
       },
       {
         "code": "466100",
@@ -202,14 +262,14 @@
         "pattern": "P3",
         "pattern_name": "쌍바닥 형성 후 상승",
         "score": 54,
-        "reason": "쌍바닥 저점 차이 0.46%, 봉우리 18.3% 상승 후 목선 3% 돌파, 거래량 2.59배",
+        "reason": "쌍바닥 저점 차이 0.46%, 봉우리 18.3% 상승 후 목선 3% 돌파, 거래량 2.60배",
         "close": 25700,
         "change_rate": 6.42,
-        "volume_ratio": 2.59,
+        "volume_ratio": 2.6,
         "is_kospi200": false,
-        "today_value": 36381125600,
-        "today_volume": 1415608,
-        "marcap": 809094764550
+        "today_value": 36458328400,
+        "today_volume": 1418612,
+        "marcap": 802858966750
       },
       {
         "code": "060720",
@@ -222,9 +282,9 @@
         "change_rate": 9.75,
         "volume_ratio": 3.25,
         "is_kospi200": false,
-        "today_value": 109419321760,
-        "today_volume": 6350512,
-        "marcap": 399911995380
+        "today_value": 109534866140,
+        "today_volume": 6357218,
+        "marcap": 402990062840
       },
       {
         "code": "067170",
@@ -232,14 +292,14 @@
         "pattern": "P3",
         "pattern_name": "쌍바닥 형성 후 상승",
         "score": 43,
-        "reason": "쌍바닥 저점 차이 0.92%, 봉우리 18.3% 상승 후 목선 3% 돌파, 거래량 1.80배",
+        "reason": "쌍바닥 저점 차이 0.92%, 봉우리 18.3% 상승 후 목선 3% 돌파, 거래량 1.81배",
         "close": 2195,
         "change_rate": 2.81,
-        "volume_ratio": 1.8,
+        "volume_ratio": 1.81,
         "is_kospi200": false,
-        "today_value": 2715533275,
-        "today_volume": 1237145,
-        "marcap": 61644228800
+        "today_value": 2729148860,
+        "today_volume": 1243348,
+        "marcap": 59580247925
       },
       {
         "code": "192250",
@@ -252,9 +312,9 @@
         "change_rate": 9.11,
         "volume_ratio": 4.44,
         "is_kospi200": false,
-        "today_value": 19411132650,
-        "today_volume": 1422061,
-        "marcap": 89897587520
+        "today_value": 19438773900,
+        "today_volume": 1424086,
+        "marcap": 90440775360
       },
       {
         "code": "319400",
@@ -262,14 +322,14 @@
         "pattern": "P3",
         "pattern_name": "쌍바닥 형성 후 상승",
         "score": 38,
-        "reason": "쌍바닥 저점 차이 0.70%, 봉우리 15.0% 상승 후 목선 3% 돌파, 거래량 1.70배",
+        "reason": "쌍바닥 저점 차이 0.70%, 봉우리 15.0% 상승 후 목선 3% 돌파, 거래량 1.72배",
         "close": 19630,
         "change_rate": 2.51,
-        "volume_ratio": 1.7,
+        "volume_ratio": 1.72,
         "is_kospi200": false,
-        "today_value": 51158704870,
-        "today_volume": 2606149,
-        "marcap": 2260933591700
+        "today_value": 51561257280,
+        "today_volume": 2626656,
+        "marcap": 2177401562450
       },
       {
         "code": "004150",
@@ -277,14 +337,14 @@
         "pattern": "P1",
         "pattern_name": "횡보 후 장대양봉",
         "score": 35,
-        "reason": "30일 박스 19.2% 횡보 후 장대양봉 돌파, 거래량 5.38배 (횡보 1 + 양봉 4 + 거래량 30)",
+        "reason": "30일 박스 19.2% 횡보 후 장대양봉 돌파, 거래량 5.40배 (횡보 1 + 양봉 4 + 거래량 30)",
         "close": 3500,
         "change_rate": 4.48,
-        "volume_ratio": 5.38,
+        "volume_ratio": 5.4,
         "is_kospi200": false,
-        "today_value": 2682424500,
-        "today_volume": 766407,
-        "marcap": 140105907300
+        "today_value": 2693586000,
+        "today_volume": 769596,
+        "marcap": 142567504500
       },
       {
         "code": "317830",
@@ -297,9 +357,9 @@
         "change_rate": 1.17,
         "volume_ratio": 1.9,
         "is_kospi200": false,
-        "today_value": 1251401750,
-        "today_volume": 263453,
-        "marcap": 53276530010
+        "today_value": 1250675000,
+        "today_volume": 263300,
+        "marcap": 51606588220
       },
       {
         "code": "005250",
@@ -307,14 +367,14 @@
         "pattern": "P1",
         "pattern_name": "횡보 후 장대양봉",
         "score": 13,
-        "reason": "30일 박스 18.5% 횡보 후 장대양봉 돌파, 거래량 2.56배 (횡보 2 + 양봉 4 + 거래량 7)",
+        "reason": "30일 박스 18.5% 횡보 후 장대양봉 돌파, 거래량 2.49배 (횡보 2 + 양봉 4 + 거래량 6)",
         "close": 10370,
         "change_rate": 3.91,
-        "volume_ratio": 2.56,
+        "volume_ratio": 2.49,
         "is_kospi200": false,
-        "today_value": 1928249650,
-        "today_volume": 185945,
-        "marcap": 484390563000
+        "today_value": 1877509240,
+        "today_volume": 181052,
+        "marcap": 485801409300
       }
     ]
   }
