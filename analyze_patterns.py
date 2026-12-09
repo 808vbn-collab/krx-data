@@ -116,7 +116,6 @@ def _parse_fdr_df(df):
     if code_col is None or name_col is None:
         print(f"fdr 컬럼을 못 찾았어: {cols}")
         return out
-    # fdr 시총 컬럼 찾기, Marcap / Stocks / Close
     marcap_col = "Marcap" if "Marcap" in cols else None
     stocks_col = "Stocks" if "Stocks" in cols else None
     close_col = "Close" if "Close" in cols else None
@@ -137,19 +136,15 @@ def _parse_fdr_df(df):
             continue
         market_raw = r.get(market_col, "KOSPI") if market_col else "KOSPI"
         market = normalize_market(market_raw)
-        # 시총은 fdr에서 바로 계산, 야후 안 믿어
         marcap = 0
-        # 1. Stocks * Close가 제일 정확해
         if stocks_col and close_col:
             stocks = _to_float(r.get(stocks_col, 0))
             close_v = _to_float(r.get(close_col, 0))
             if stocks > 0 and close_v > 0:
                 marcap = int(stocks * close_v)
-        # 2. Marcap 컬럼이 있으면 단위 보정
         if marcap == 0 and marcap_col:
             mc = _to_float(r.get(marcap_col, 0))
             if mc > 0:
-                # fdr Marcap이 억 단위면 1억을 곱해야 해, 작게 들어오면 억으로 보고 곱해
                 if mc < 1000000000:
                     marcap = int(mc * 100000000)
                 else:
@@ -268,7 +263,6 @@ def get_kospi200_set():
     return set()
 
 def fetch_market_caps_batch(codes_suffix_list):
-    # 예비용, fdr 시총이 0인 종목만 야후에서 보충
     result = {}
     codes_suffix_list = [(c, s) for c, s in codes_suffix_list if is_valid_code(c)]
     for i in range(0, len(codes_suffix_list), BATCH_SIZE):
@@ -437,28 +431,10 @@ def check_common_conditions(df, close, volume, market_cap):
     return True, "공통 통과"
 
 def calc_score_base(volume_ratio, change_rate):
-    s = 40
-    if volume_ratio >= 5:
-        s += 25
-    elif volume_ratio >= 3:
-        s += 20
-    elif volume_ratio >= 2:
-        s += 15
-    elif volume_ratio >= 1.5:
-        s += 10
-    elif volume_ratio >= 1.2:
-        s += 5
-    if change_rate >= 10:
-        s += 20
-    elif change_rate >= 7:
-        s += 15
-    elif change_rate >= 5:
-        s += 10
-    elif change_rate >= 3:
-        s += 7
-    elif change_rate >= 1:
-        s += 4
-    return s
+    # 세분화: 덩어리 점수 말고 연속 점수, 1.51배와 1.99배가 다르게 나와
+    vol_score = min(25.0, max(0.0, (volume_ratio - 1.0) * 8.0))
+    chg_score = min(20.0, max(0.0, change_rate * 2.0))
+    return 40 + vol_score + chg_score
 
 def check_p1(df):
     if len(df) < 31:
@@ -489,38 +465,152 @@ def check_p1(df):
     vol_ratio = volume / avg20_vol
     if vol_ratio < 1.8:
         return None
+    # P1 세분화: 횡보 35 + 장대양봉 35 + 거래량 30
+    # 횡보: 박스폭이 좁을수록 높은 점수, 연속
+    box_score = min(35.0, max(0.0, (20 - box_range) * 1.75))
+    # 장대양봉: 몸통이 길수록 높은 점수
     body = (close - open_p) / open_p * 100 if open_p else 0
-    score = calc_score_base(vol_ratio, change_rate)
-    score += 5 if body >= 5 else 0
-    score += 5 if box_range <= 12 else 0
-    score = min(100, int(score))
-    reason = f"30일 박스 {box_range:.1f}% 횡보 후 장대양봉 돌파, 거래량 {vol_ratio:.2f}배"
+    body_score = min(35.0, max(0.0, body * 3.5))
+    # 거래량: 1.8배에서 5배까지 연속
+    vol_score_p1 = min(30.0, max(0.0, (vol_ratio - 1.8) * 9.375))
+    score = int(box_score + body_score + vol_score_p1)
+    score = min(100, max(0, score))
+    reason = f"30일 박스 {box_range:.1f}% 횡보 후 장대양봉 돌파, 거래량 {vol_ratio:.2f}배 (횡보 {int(box_score)} + 양봉 {int(body_score)} + 거래량 {int(vol_score_p1)})"
     return {"pattern": "P1", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p2(df):
-    if len(df) < 61:
+    # P2 세분화: 돌파 25 + 눌림 25(지지 15 + 터치 10) + 재상승 50(거래량 25 + 5일선 15 + 상승률 10) = 100
+    if len(df) < 37:
         return None
     today = df.iloc[-1]
     close = float(today["Close"])
+    open_p = float(today["Open"])
     volume = float(today["Volume"])
     prev_close = float(df.iloc[-2]["Close"])
     change_rate = (close - prev_close) / prev_close * 100 if prev_close else 0
-    if change_rate < 1:
+    if close <= open_p:
         return None
-    high60 = float(df.iloc[-61:-1]["High"].max())
-    if close <= high60:
-        return None
-    last5_low = float(df.iloc[-6:-1]["Low"].min())
-    if close < last5_low * 1.03:
+    closes = df["Close"].astype(float)
+    ma5 = closes.rolling(5).mean()
+    ma10 = closes.rolling(10).mean()
+    ma5_today = float(ma5.iloc[-1])
+    if close <= ma5_today:
         return None
     avg20_vol = float(df.iloc[-21:-1]["Volume"].mean())
     vol_ratio = volume / avg20_vol if avg20_vol else 0
-    if vol_ratio < 1.0:
+    if vol_ratio < 1.5:
         return None
-    score = calc_score_base(vol_ratio, change_rate)
-    score += 8 if close > high60 * 1.03 else 3
-    score = min(100, int(score))
-    reason = f"전고점 {int(high60)}원 돌파 후 N자형 재상승, 거래량 {vol_ratio:.2f}배"
+    found = None
+    for offset in range(2, 7):
+        idx = len(df) - 1 - offset
+        if idx < 30:
+            continue
+        breakout_price = float(df.iloc[idx-30:idx]["High"].max())
+        close_break = float(df.iloc[idx]["Close"])
+        if close_break <= breakout_price:
+            continue
+        pull = df.iloc[idx+1:-1]
+        if len(pull) == 0 or len(pull) > 5:
+            continue
+        pull_low = float(pull["Low"].min())
+        if pull_low < breakout_price:
+            continue
+        touched_ma5 = False
+        touched_ma10 = False
+        min_gap_ma5 = 999
+        min_gap_ma10 = 999
+        for j in range(idx+1, len(df)-1):
+            low_j = float(df.iloc[j]["Low"])
+            ma5_j = float(ma5.iloc[j])
+            ma10_j = float(ma10.iloc[j])
+            close_j = float(df.iloc[j]["Close"])
+            if low_j <= ma5_j * 1.01 or close_j <= ma5_j:
+                touched_ma5 = True
+            if low_j <= ma10_j * 1.02:
+                touched_ma10 = True
+            if ma5_j > 0:
+                gap5 = abs(low_j - ma5_j) / ma5_j * 100
+                min_gap_ma5 = min(min_gap_ma5, gap5)
+            if ma10_j > 0:
+                gap10 = abs(low_j - ma10_j) / ma10_j * 100
+                min_gap_ma10 = min(min_gap_ma10, gap10)
+        if not (touched_ma5 and touched_ma10):
+            continue
+        if close <= breakout_price:
+            continue
+        found = (breakout_price, pull_low, close_break, min_gap_ma5, min_gap_ma10)
+        break
+    if found is None:
+        return None
+    breakout_price, pull_low, close_break, min_gap_ma5, min_gap_ma10 = found
+    # 돌파 25점 세분화
+    break_strength = (close_break - breakout_price) / breakout_price * 100 if breakout_price else 0
+    if break_strength >= 5:
+        break_score = 25
+    elif break_strength >= 3:
+        break_score = 23
+    elif break_strength >= 1:
+        break_score = 20
+    else:
+        break_score = 15
+    # 눌림 지지 15점 세분화
+    support_gap = (pull_low - breakout_price) / breakout_price * 100 if breakout_price else 0
+    if support_gap >= 4:
+        support_score = 15
+    elif support_gap >= 2:
+        support_score = 13
+    elif support_gap >= 0.5:
+        support_score = 11
+    else:
+        support_score = 9
+    # 눌림 터치 10점 세분화: 딱 붙을수록 높은 점수
+    def touch_score(gap):
+        if gap <= 0.5:
+            return 5
+        elif gap <= 1.0:
+            return 4
+        elif gap <= 2.0:
+            return 3
+        elif gap <= 3.0:
+            return 2
+        else:
+            return 1
+    touch_score = touch_score(min_gap_ma5) + touch_score(min_gap_ma10)
+    # 재상승 거래량 25점 세분화
+    if vol_ratio >= 3.0:
+        vol_score = 25
+    elif vol_ratio >= 2.5:
+        vol_score = 23
+    elif vol_ratio >= 2.0:
+        vol_score = 20
+    elif vol_ratio >= 1.8:
+        vol_score = 16
+    else:
+        vol_score = 12
+    # 5일선 재돌파 15점 세분화
+    ma5_gap = (close - ma5_today) / ma5_today * 100 if ma5_today else 0
+    if ma5_gap >= 3:
+        ma5_score = 15
+    elif ma5_gap >= 2:
+        ma5_score = 13
+    elif ma5_gap >= 1:
+        ma5_score = 10
+    else:
+        ma5_score = 7
+    # 오늘 상승률 10점 세분화
+    if change_rate >= 5:
+        chg_score = 10
+    elif change_rate >= 3:
+        chg_score = 9
+    elif change_rate >= 2:
+        chg_score = 7
+    elif change_rate >= 1:
+        chg_score = 5
+    else:
+        chg_score = 3
+    score = int(break_score + support_score + touch_score + vol_score + ma5_score + chg_score)
+    score = min(100, max(0, score))
+    reason = f"30일 고점 {int(breakout_price)}원 돌파 {break_score}점, 눌림 지지 {support_score}점 + 터치 {touch_score}점, 재상승 거래량 {vol_score}점 + 5일선 {ma5_score}점 + 상승 {chg_score}점, 거래량 {vol_ratio:.2f}배"
     return {"pattern": "P2", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
 def check_p3(df):
@@ -561,10 +651,12 @@ def check_p3(df):
     vol_ratio = volume / avg20_vol if avg20_vol else 0
     if vol_ratio < 1.5:
         return None
-    score = calc_score_base(vol_ratio, change_rate)
-    score += 10 if peak_rate >= 20 else 5
-    score += 5 if diff <= 1 else 0
-    score = min(100, int(score))
+    # P3 세분화: 저점 일치 + 봉우리 + 목선 돌파 + 거래량 연속
+    diff_score = min(20.0, max(0.0, (2 - diff) * 10))
+    peak_score = min(30.0, max(0.0, (peak_rate - 15) * 2))
+    base = calc_score_base(vol_ratio, change_rate)
+    score = int(diff_score + peak_score + base * 0.5)
+    score = min(100, max(0, score))
     reason = f"쌍바닥 저점 차이 {diff:.2f}%, 봉우리 {peak_rate:.1f}% 상승 후 목선 3% 돌파, 거래량 {vol_ratio:.2f}배"
     return {"pattern": "P3", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
@@ -609,10 +701,12 @@ def check_p4(df):
     vol_ratio = volume / avg20_vol if avg20_vol else 0
     if vol_ratio < 1.5:
         return None
-    score = calc_score_base(vol_ratio, change_rate)
-    score += 8 if today_width <= 0.05 else 3
-    score += 5 if count_narrow >= 7 else 0
-    score = min(100, int(score))
+    # P4 세분화: 밴드폭이 좁을수록 높은 점수
+    width_score = min(35.0, max(0.0, (0.08 - avg_width) * 437.5))
+    narrow_score = min(15.0, max(0.0, count_narrow * 1.5))
+    base = calc_score_base(vol_ratio, change_rate)
+    score = int(width_score + narrow_score + base * 0.5)
+    score = min(100, max(0, score))
     reason = f"볼린저 밴드폭 평균 {avg_width:.3f}, 오늘 {today_width:.3f}, 상단 1% 돌파, 거래량 {vol_ratio:.2f}배"
     return {"pattern": "P4", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
@@ -650,9 +744,12 @@ def check_p5(df, is_kospi200):
     vol_ratio = volume / avg20_vol if avg20_vol else 0
     if vol_ratio < 1.0:
         return None
-    score = calc_score_base(vol_ratio, change_rate)
-    score += 5
-    score = min(100, int(score))
+    base = calc_score_base(vol_ratio, change_rate)
+    # 하단에서 얼마나 정확히 터치했는지로 세분화
+    touch_gap = abs(float(df.iloc[-2]["Low"]) - lower_env) / lower_env * 100 if lower_env else 0
+    touch_score = max(0.0, 15 - touch_gap * 2)
+    score = int(base + touch_score)
+    score = min(100, max(0, score))
     reason = f"KOSPI200 엔벨로프 하단 {int(lower_env)}원 터치 후 반전 양봉, 거래량 {vol_ratio:.2f}배"
     return {"pattern": "P5", "score": score, "reason": reason, "volume_ratio": round(vol_ratio, 2), "change_rate": round(change_rate, 2)}
 
@@ -668,7 +765,6 @@ def main():
     print(f"히스토리 확보: {len(hist_map)}개")
     if len(hist_map) < 1000:
         print("히스토리가 너무 적어. 야후가 막았을 수 있어. 5분 뒤 다시 돌려봐.")
-    # 시총은 fdr꺼 먼저, 없는 것만 야후로 보충
     marcap_map = {x["code"]: x.get("marcap_fdr", 0) for x in krx_list}
     need_yahoo = [x for x in krx_list if marcap_map.get(x["code"], 0) == 0]
     print(f"fdr 시총 0인 종목: {len(need_yahoo)}개, 야후로 보충 중")
