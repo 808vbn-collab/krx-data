@@ -10,10 +10,10 @@ import yfinance as yf
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE, "data")
 os.makedirs(DATA_DIR, exist_ok=True)
+HIST_PATH = os.path.join(DATA_DIR, "price_history.csv")
 
 KST = ZoneInfo("Asia/Seoul")
 
-SCORES = {"P1": 72, "P2": 78, "P3": 74, "P4": 76, "P5": 70}
 PATTERN_NAMES = {
     "P1": "횡보 후 장대양봉",
     "P2": "전고점 돌파 후 N자형 상승",
@@ -21,6 +21,14 @@ PATTERN_NAMES = {
     "P4": "볼린저 스퀴즈",
     "P5": "엔벨로프 하단 반등",
 }
+
+def clamp01(x):
+    try:
+        if pd.isna(x):
+            return 0.0
+    except:
+        pass
+    return max(0.0, min(1.0, float(x)))
 
 def prev_trading_day(d):
     d = d - datetime.timedelta(days=1)
@@ -31,10 +39,8 @@ def prev_trading_day(d):
 def get_target_date():
     now = datetime.datetime.now(KST)
     today = now.date()
-    if today.weekday() < 5 and now.hour >= 16:
+    if today.weekday() < 5:
         return today
-    if today.weekday() < 5 and now.hour < 16:
-        return prev_trading_day(today)
     return prev_trading_day(today)
 
 def check_p1(df):
@@ -46,7 +52,8 @@ def check_p1(df):
     box_low = prev["Low"].min()
     if box_low <= 0:
         return None
-    if box_high / box_low - 1 > 0.18:
+    box_range = box_high / box_low - 1
+    if box_range > 0.18:
         return None
     avg_vol = prev["Volume"].mean()
     if avg_vol == 0:
@@ -59,9 +66,19 @@ def check_p1(df):
         return None
     if last["Close"] <= box_high:
         return None
+    breakout_rate = (last["Close"] - box_high) / box_high
     change = (last["Close"] - df.iloc[-2]["Close"]) / df.iloc[-2]["Close"] * 100 if df.iloc[-2]["Close"] else 0
+
+    # 종목별 점수, 100점 만점
+    box_score = 20 * clamp01(1 - box_range / 0.18)
+    vol_score = 20 * clamp01((vol_ratio - 1.8) / 3.2)
+    body_score = 10 * clamp01((body_rate - 0.03) / 0.07)
+    breakout_score = 10 * clamp01(breakout_rate / 0.05)
+    score = int(round(40 + box_score + vol_score + body_score + breakout_score))
+    score = max(40, min(100, score))
+
     reason = f"30일 박스 {int(box_low):,}~{int(box_high):,} 돌파, 거래량 {vol_ratio:.1f}배, 장대양봉 {body_rate*100:.1f}%"
-    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+    return {"score": score, "volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
 
 def check_p2(df):
     if len(df) < 65:
@@ -88,8 +105,16 @@ def check_p2(df):
     avg_vol = df.iloc[-21:-1]["Volume"].mean()
     vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
     change = (last["Close"] - prev1["Close"]) / prev1["Close"] * 100 if prev1["Close"] else 0
+    change_dec = change / 100
+
+    vol_score = 20 * clamp01((vol_ratio - 0.8) / 2.2)
+    change_score = 20 * clamp01(change_dec / 0.05)
+    support_score = 20 * clamp01((recent_low / breakout_price - 0.97) / 0.03)
+    score = int(round(40 + vol_score + change_score + support_score))
+    score = max(40, min(100, score))
+
     reason = f"전고점 {int(high_60):,} 돌파 후 눌림 지지, 오늘 재상승 {change:.1f}%"
-    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+    return {"score": score, "volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
 
 def check_p3(df):
     if len(df) < 41:
@@ -112,8 +137,17 @@ def check_p3(df):
     avg_vol = df.iloc[-21:-1]["Volume"].mean()
     vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
     change = (last["Close"] - df.iloc[-2]["Close"]) / df.iloc[-2]["Close"] * 100 if df.iloc[-2]["Close"] else 0
+
+    diff = abs(low2 / low1 - 1)
+    symmetry_score = 20 * clamp01(1 - diff / 0.04)
+    neck_break = (last["Close"] - neck) / neck
+    neck_score = 20 * clamp01(neck_break / 0.05)
+    vol_score = 20 * clamp01((vol_ratio - 0.8) / 2.2)
+    score = int(round(40 + symmetry_score + neck_score + vol_score))
+    score = max(40, min(100, score))
+
     reason = f"쌍바닥 {int(low1):,} -> {int(low2):,} 형성 후 목선 {int(neck):,} 돌파"
-    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+    return {"score": score, "volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
 
 def check_p4(df):
     if len(df) < 31:
@@ -127,15 +161,24 @@ def check_p4(df):
     if pd.isna(upper.iloc[-1]) or pd.isna(ma20.iloc[-1]):
         return None
     bw = (upper - lower) / ma20
-    if bw.iloc[-11:-1].mean() > 0.12:
+    bw_mean = bw.iloc[-11:-1].mean()
+    if bw_mean > 0.12:
         return None
     if last["Close"] <= upper.iloc[-1]:
         return None
     avg_vol = df.iloc[-21:-1]["Volume"].mean()
     vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
     change = (last["Close"] - df.iloc[-2]["Close"]) / df.iloc[-2]["Close"] * 100 if df.iloc[-2]["Close"] else 0
+
+    squeeze_score = 25 * clamp01((0.12 - bw_mean) / 0.12)
+    breakout = (last["Close"] - upper.iloc[-1]) / upper.iloc[-1]
+    breakout_score = 20 * clamp01(breakout / 0.03)
+    vol_score = 15 * clamp01((vol_ratio - 0.8) / 2.2)
+    score = int(round(40 + squeeze_score + breakout_score + vol_score))
+    score = max(40, min(100, score))
+
     reason = f"볼린저 밴드 축소 후 상단 {int(upper.iloc[-1]):,} 돌파"
-    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+    return {"score": score, "volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
 
 def check_p5(df, is_kospi200):
     if not is_kospi200:
@@ -160,15 +203,27 @@ def check_p5(df, is_kospi200):
     avg_vol = df.iloc[-21:-1]["Volume"].mean()
     vol_ratio = last["Volume"] / avg_vol if avg_vol else 0
     change = (last["Close"] - prev1["Close"]) / prev1["Close"] * 100 if prev1["Close"] else 0
+    change_dec = change / 100
+
+    reversal_score = 25 * clamp01(change_dec / 0.04)
+    touch_ratio = prev1["Low"] / lower_env if lower_env else 1.02
+    if touch_ratio <= 1.0:
+        touch_score = 20
+    elif touch_ratio >= 1.02:
+        touch_score = 0
+    else:
+        touch_score = 20 * (1.02 - touch_ratio) / 0.02
+    vol_score = 15 * clamp01((vol_ratio - 0.8) / 2.2)
+    score = int(round(40 + reversal_score + touch_score + vol_score))
+    score = max(40, min(100, score))
+
     reason = f"KOSPI200, 엔벨로프 하단 {int(lower_env):,} 터치 후 반전 양봉"
-    return {"volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
+    return {"score": score, "volume_ratio": round(float(vol_ratio), 2), "change_rate": round(float(change), 2), "reason": reason}
 
 def main():
     target = get_target_date()
     target_str = target.strftime("%Y-%m-%d")
-    print(f"기준일(달력 기준): {target_str}")
-    start = (target - datetime.timedelta(days=130)).strftime("%Y-%m-%d")
-    end = (target + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    print(f"기준일: {target_str}")
 
     try:
         listing = fdr.StockListing("KRX")
@@ -184,10 +239,31 @@ def main():
         except Exception as e:
             print(f"KOSPI200 계산 실패: {e}")
 
-    stocks = []
-    scanned = 0
-    if not listing.empty:
-        # 종목 -> 야후 티커로 변환, 묶어서 받기 위해 준비
+    old_hist = None
+    last_hist_date = None
+    if os.path.exists(HIST_PATH):
+        try:
+            old_hist = pd.read_csv(HIST_PATH, parse_dates=["date"])
+            if not old_hist.empty:
+                last_hist_date = old_hist["date"].max().date()
+                print(f"기존 기록 마지막 날짜: {last_hist_date}")
+        except Exception as e:
+            print(f"기존 기록 불러오기 실패: {e}")
+            old_hist = None
+
+    if old_hist is not None and last_hist_date is not None and last_hist_date < target and (target - last_hist_date).days <= 5:
+        fetch_start = (last_hist_date + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+        print(f"오늘 것만 추가: {fetch_start} ~ {target_str}")
+    elif old_hist is not None and last_hist_date is not None and last_hist_date >= target:
+        fetch_start = None
+        print("오늘 기록 이미 있음, 새로 안 받아")
+    else:
+        fetch_start = (target - datetime.timedelta(days=130)).strftime("%Y-%m-%d")
+        print(f"처음이라 130일치 한 번만 받기: {fetch_start} ~ {target_str}")
+    fetch_end = (target + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+
+    new_rows = []
+    if fetch_start is not None and not listing.empty:
         items = []
         for _, row in listing.iterrows():
             try:
@@ -203,22 +279,19 @@ def main():
                 items.append({"code": code, "name": name, "ticker": f"{code}{suffix}"})
             except:
                 continue
-
-        # 150개씩 묶어서 한 번에 받기
         CHUNK = 150
         for ci in range(0, len(items), CHUNK):
             chunk = items[ci:ci+CHUNK]
             tickers = [x["ticker"] for x in chunk]
-            print(f"묶음 {ci//CHUNK+1} / {(len(items)+CHUNK-1)//CHUNK} 받기 중: {len(tickers)}개")
+            print(f"묶음 {ci//CHUNK+1} 받기 중: {len(tickers)}개")
             try:
-                data = yf.download(tickers, start=start, end=end, group_by="ticker", auto_adjust=False, threads=True, progress=False)
+                data = yf.download(tickers, start=fetch_start, end=fetch_end, group_by="ticker", auto_adjust=False, threads=True, progress=False)
             except Exception as e:
                 print(f"묶음 받기 실패: {e}")
                 continue
             for it in chunk:
                 try:
                     code = it["code"]
-                    name = it["name"]
                     ticker = it["ticker"]
                     if len(tickers) == 1:
                         df = data.copy()
@@ -226,49 +299,98 @@ def main():
                         if ticker not in data.columns.get_level_values(0):
                             continue
                         df = data[ticker].copy()
-                    if df is None or len(df) < 31:
+                    if df is None or len(df) == 0:
                         continue
-                    df = df.dropna(subset=["Close", "Open", "High", "Low"])
-                    if len(df) < 31:
-                        continue
-                    scanned += 1
-                    is_k200 = code in kospi200_codes
-                    candidates = []
-                    r1 = check_p1(df)
-                    if r1:
-                        candidates.append(("P1", r1))
-                    r2 = check_p2(df)
-                    if r2:
-                        candidates.append(("P2", r2))
-                    r3 = check_p3(df)
-                    if r3:
-                        candidates.append(("P3", r3))
-                    r4 = check_p4(df)
-                    if r4:
-                        candidates.append(("P4", r4))
-                    r5 = check_p5(df, is_k200)
-                    if r5:
-                        candidates.append(("P5", r5))
-                    if not candidates:
-                        continue
-                    candidates.sort(key=lambda x: SCORES[x[0]], reverse=True)
-                    pat, info = candidates[0]
-                    last_close = int(df.iloc[-1]["Close"])
-                    stocks.append({
-                        "name": name,
-                        "code": code,
-                        "pattern": pat,
-                        "pattern_name": PATTERN_NAMES[pat],
-                        "score": SCORES[pat],
-                        "close": last_close,
-                        "change_rate": info["change_rate"],
-                        "volume_ratio": info["volume_ratio"],
-                        "reason": info["reason"],
-                        "is_kospi200": bool(is_k200),
-                    })
-                except Exception:
+                    df = df.dropna(subset=["Close"])
+                    for d, r in df.iterrows():
+                        new_rows.append({
+                            "date": pd.to_datetime(d).strftime("%Y-%m-%d"),
+                            "code": code,
+                            "Open": float(r.get("Open", 0)),
+                            "High": float(r.get("High", 0)),
+                            "Low": float(r.get("Low", 0)),
+                            "Close": float(r.get("Close", 0)),
+                            "Volume": float(r.get("Volume", 0)),
+                        })
+                except:
                     continue
 
+    if new_rows:
+        new_df = pd.DataFrame(new_rows)
+        if old_hist is not None and not old_hist.empty:
+            old_hist["date"] = pd.to_datetime(old_hist["date"]).dt.strftime("%Y-%m-%d")
+            combined = pd.concat([old_hist, new_df], ignore_index=True)
+        else:
+            combined = new_df
+    else:
+        combined = old_hist if old_hist is not None else pd.DataFrame(columns=["date", "code", "Open", "High", "Low", "Close", "Volume"])
+
+    if not combined.empty:
+        combined = combined.drop_duplicates(subset=["date", "code"], keep="last")
+        combined["date"] = pd.to_datetime(combined["date"])
+        combined = combined.sort_values(["code", "date"])
+        combined = combined.groupby("code").tail(130).reset_index(drop=True)
+        combined["date"] = pd.to_datetime(combined["date"]).dt.strftime("%Y-%m-%d")
+        combined.to_csv(HIST_PATH, index=False, encoding="utf-8")
+        print(f"가격 기록 저장: {len(combined)}행")
+    else:
+        print("가격 기록 없음")
+        return
+
+    grouped = {c: g.sort_values("date") for c, g in combined.groupby("code")}
+    stocks = []
+    scanned = 0
+    if not listing.empty:
+        name_map = {str(r["Code"]).zfill(6): str(r["Name"]) for _, r in listing.iterrows()}
+        for code, df_code in grouped.items():
+            try:
+                if len(df_code) < 31:
+                    continue
+                last_d = pd.to_datetime(df_code.iloc[-1]["date"]).date()
+                if (target - last_d).days > 3:
+                    continue
+                df = df_code[["Open", "High", "Low", "Close", "Volume"]].copy().reset_index(drop=True)
+                scanned += 1
+                is_k200 = code in kospi200_codes
+                candidates = []
+                r1 = check_p1(df)
+                if r1:
+                    candidates.append(("P1", r1))
+                r2 = check_p2(df)
+                if r2:
+                    candidates.append(("P2", r2))
+                r3 = check_p3(df)
+                if r3:
+                    candidates.append(("P3", r3))
+                r4 = check_p4(df)
+                if r4:
+                    candidates.append(("P4", r4))
+                r5 = check_p5(df, is_k200)
+                if r5:
+                    candidates.append(("P5", r5))
+                if not candidates:
+                    continue
+                # 종목별 점수로 고르기, 고정 점수 아님
+                candidates.sort(key=lambda x: x[1]["score"], reverse=True)
+                pat, info = candidates[0]
+                last_close = int(df.iloc[-1]["Close"])
+                stocks.append({
+                    "name": name_map.get(code, code),
+                    "code": code,
+                    "pattern": pat,
+                    "pattern_name": PATTERN_NAMES[pat],
+                    "score": info["score"],
+                    "close": last_close,
+                    "change_rate": info["change_rate"],
+                    "volume_ratio": info["volume_ratio"],
+                    "reason": info["reason"],
+                    "is_kospi200": bool(is_k200),
+                })
+            except:
+                continue
+
+    # 높은 점수부터 먼저 정렬
+    stocks = sorted(stocks, key=lambda x: x.get("score", 0), reverse=True)
     counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1", "P2", "P3", "P4", "P5"]}
     result = {"date": target_str, "stocks": stocks, "total": len(stocks), "counts": counts}
     print(f"스캔 {scanned}개, 발굴 {len(stocks)}개, {counts}")
