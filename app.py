@@ -1,4 +1,3 @@
-
 import streamlit as st
 import json, os, datetime, requests, base64
 import pandas as pd
@@ -14,7 +13,7 @@ st.markdown("""
 .sub-title { font-size:15px !important; color:#a0a0a0; margin:0; }
 .count-line { font-size:16px; margin:10px 0 44px 0 !important; }
 .date-text { font-size:18px; font-weight:600; white-space:nowrap; margin-top:10px !important; margin-bottom:14px !important; padding-top:0 !important; }
-.footer { text-align:center; color:#888; font-size:13px; margin-top:40px; }
+.footer { text-align:center; color:#888; font-size:15px; margin-top:40px; }
 div[data-testid="stVerticalBlock"], div[data-testid="column"], div[data-testid="stHorizontalBlock"] { background: transparent !important; }
 .stock-card { background: transparent !important; border: 1px solid #3a3a3a; border-radius: 12px; padding: 14px 14px 20px 14px; margin-bottom: 16px; }
 .card-name-row { display:flex; align-items:center; flex-wrap:nowrap; line-height:1.4; margin-bottom:10px !important; padding-bottom:0; }
@@ -289,38 +288,6 @@ def fetch_daily_closes(code):
     except:
         return {}
 
-@st.cache_data(ttl=60, show_spinner=False)
-def fetch_market_all():
-    def _one(sym_encoded):
-        try:
-            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym_encoded}?range=5d&interval=1d"
-            r = requests.get(url, headers=YAHOO_HEADERS, timeout=5)
-            j = r.json()
-            result = j.get("chart", {}).get("result", [])
-            if result:
-                meta = result[0].get("meta", {})
-                price = meta.get("regularMarketPrice", 0) or 0
-                prev = meta.get("chartPreviousClose", 0) or meta.get("previousClose", 0) or 0
-                if price and prev:
-                    return float(price), (price - prev) / prev * 100
-                if price:
-                    return float(price), 0.0
-        except:
-            return 0, 0
-        return 0, 0
-    kospi_p, kospi_c = _one("%5EKS11")
-    kosdaq_p, kosdaq_c = _one("%5EKQ11")
-    usd_p, usd_c = _one("KRW%3DX")
-    dow_p, dow_c = _one("%5EDJI")
-    nasdaq_p, nasdaq_c = _one("%5EIXIC")
-    return {"kospi_price": kospi_p, "kospi_chg": kospi_c, "kosdaq_price": kosdaq_p, "kosdaq_chg": kosdaq_c, "usdkrw": usd_p, "usdkrw_chg": usd_c, "dow_price": dow_p, "dow_chg": dow_c, "nasdaq_price": nasdaq_p, "nasdaq_chg": nasdaq_c}
-
-@st.fragment(run_every=60)
-def render_market_line(date_str):
-    m = fetch_market_all()
-    market_text = f"[코스피 {m['kospi_chg']:+.2f}% &nbsp;·&nbsp; 코스닥 {m['kosdaq_chg']:+.2f}% &nbsp;·&nbsp; 환율 {m['usdkrw']:,.0f}원 &nbsp;·&nbsp; 다우 {m['dow_chg']:+.2f}% &nbsp;·&nbsp; 나스닥 {m['nasdaq_chg']:+.2f}%]"
-    st.markdown(f"<div style='display:flex; align-items:center; flex-wrap:wrap; margin-top:10px; margin-bottom:14px;'><span style='font-size:18px; font-weight:600; white-space:nowrap;'>기준일 · {date_str}</span><span>&nbsp;&nbsp;&nbsp;&nbsp;</span><span style='font-size:15px; color:#d0d0d0; white-space:nowrap;'>{market_text}</span></div>", unsafe_allow_html=True)
-
 result = load_json("result.json")
 hist = load_json("discovery_history.json") or []
 details = load_json("discovery_details.json") or []
@@ -574,7 +541,7 @@ if st.session_state.menu == "발굴":
         date_str = result.get("date", "")
         stocks = result.get("stocks", [])
         counts = {p: sum(1 for s in stocks if s["pattern"] == p) for p in ["P1","P2","P3","P4","P5"]}
-        render_market_line(date_str)
+        st.markdown(f"<div style='margin-top:10px; margin-bottom:14px;'><span style='font-size:18px; font-weight:600; white-space:nowrap;'>기준일 · {date_str}</span></div>", unsafe_allow_html=True)
         count_html = f'전체 · {len(stocks)}개&nbsp;&nbsp;(&nbsp;패턴1 · {counts["P1"]}개&nbsp;&nbsp;패턴2 · {counts["P2"]}개&nbsp;&nbsp;패턴3 · {counts["P3"]}개&nbsp;&nbsp;패턴4 · {counts["P4"]}개&nbsp;&nbsp;패턴5 · {counts["P5"]}개&nbsp;)'
         st.markdown(f'<div class="count-line">{count_html}</div>', unsafe_allow_html=True)
         if len(stocks) == 0:
@@ -903,5 +870,12 @@ div[data-testid="stVerticalBlockBorderWrapper"] button { height: 21px !important
 div[data-testid="stFileUploader"] small, div[data-testid="stFileUploader"] [data-testid="stCaptionContainer"] { display: none !important; }
 </style>
 """, unsafe_allow_html=True)
+st.markdown('''
+<div style="display:flex; justify-content:center; gap:10px; margin:18px 0 8px 0; flex-wrap:nowrap;">
+<a href="https://www.krx.co.kr" target="_blank" style="display:inline-block; padding:7px 18px; border:1px solid #555; border-radius:8px; color:white; text-decoration:none; font-size:14px; white-space:nowrap;">KRX</a>
+<a href="https://finance.naver.com" target="_blank" style="display:inline-block; padding:7px 18px; border:1px solid #555; border-radius:8px; color:white; text-decoration:none; font-size:14px; white-space:nowrap;">NAVER</a>
+<a href="https://github.com/808vbn-collab/krx-data" target="_blank" style="display:inline-block; padding:7px 18px; border:1px solid #555; border-radius:8px; color:white; text-decoration:none; font-size:14px; white-space:nowrap;">GITHUB</a>
+<a href="https://streamlit.io" target="_blank" style="display:inline-block; padding:7px 18px; border:1px solid #555; border-radius:8px; color:white; text-decoration:none; font-size:14px; white-space:nowrap;">STREAMLIT</a>
+</div>
+''', unsafe_allow_html=True)
 st.markdown('<div class="footer">Stock Screener © 2026 Daehyung. All rights reserved.</div>', unsafe_allow_html=True)
-
