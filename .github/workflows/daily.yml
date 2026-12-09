@@ -2,8 +2,7 @@ name: Daily KRX Pattern
 
 on:
   schedule:
-    - cron: '40 7 * * 1-5'
-    - cron: '55 7 * * 1-5'
+    - cron: '0 10 * * 1-5'
   workflow_dispatch:
 
 permissions:
