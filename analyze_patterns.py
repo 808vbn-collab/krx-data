@@ -81,19 +81,30 @@ def yahoo_suffix(code, market):
         return ".KQ"
     return ".KS"
 
+def _to_float(v):
+    try:
+        if pd.isna(v):
+            return 0.0
+        if isinstance(v, str):
+            v = v.replace(",", "").strip()
+            if v == "" or v == "-":
+                return 0.0
+        return float(v)
+    except:
+        return 0.0
+
 def _parse_fdr_df(df):
     out = []
     if df is None or len(df) == 0:
         return out
     cols = list(df.columns)
-    # 코드 컬럼 찾기
     code_col = None
-    for c in ["Symbol", "Code", "종목코드", "code", "종목 코드"]:
+    for c in ["Code", "Symbol", "종목코드", "code"]:
         if c in cols:
             code_col = c
             break
     name_col = None
-    for c in ["Name", "종목명", "회사명", "name", "회사 이름"]:
+    for c in ["Name", "종목명", "회사명", "name"]:
         if c in cols:
             name_col = c
             break
@@ -105,6 +116,10 @@ def _parse_fdr_df(df):
     if code_col is None or name_col is None:
         print(f"fdr 컬럼을 못 찾았어: {cols}")
         return out
+    # fdr 시총 컬럼 찾기, Marcap / Stocks / Close
+    marcap_col = "Marcap" if "Marcap" in cols else None
+    stocks_col = "Stocks" if "Stocks" in cols else None
+    close_col = "Close" if "Close" in cols else None
     for _, r in df.iterrows():
         raw = r.get(code_col, "")
         if pd.isna(raw):
@@ -122,11 +137,27 @@ def _parse_fdr_df(df):
             continue
         market_raw = r.get(market_col, "KOSPI") if market_col else "KOSPI"
         market = normalize_market(market_raw)
-        out.append({"code": code, "name": name, "market": market})
+        # 시총은 fdr에서 바로 계산, 야후 안 믿어
+        marcap = 0
+        # 1. Stocks * Close가 제일 정확해
+        if stocks_col and close_col:
+            stocks = _to_float(r.get(stocks_col, 0))
+            close_v = _to_float(r.get(close_col, 0))
+            if stocks > 0 and close_v > 0:
+                marcap = int(stocks * close_v)
+        # 2. Marcap 컬럼이 있으면 단위 보정
+        if marcap == 0 and marcap_col:
+            mc = _to_float(r.get(marcap_col, 0))
+            if mc > 0:
+                # fdr Marcap이 억 단위면 1억을 곱해야 해, 작게 들어오면 억으로 보고 곱해
+                if mc < 1000000000:
+                    marcap = int(mc * 100000000)
+                else:
+                    marcap = int(mc)
+        out.append({"code": code, "name": name, "market": market, "marcap_fdr": marcap})
     return out
 
 def _fetch_kind_market(market_type, market_name):
-    # KIND 직접 다운로드, fdr가 안 될 때 예비
     url = f"https://kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13&marketType={market_type}"
     try:
         dfs = pd.read_html(url, header=0)
@@ -157,7 +188,7 @@ def _fetch_kind_market(market_type, market_name):
             name = str(r.get(name_col, "")).strip()
             if not name or name == "nan":
                 continue
-            out.append({"code": code, "name": name, "market": market_name})
+            out.append({"code": code, "name": name, "market": market_name, "marcap_fdr": 0})
         print(f"KIND {market_name}: {len(out)}개")
         return out
     except Exception as e:
@@ -165,7 +196,6 @@ def _fetch_kind_market(market_type, market_name):
         return []
 
 def get_krx_list():
-    # 1. FinanceDataReader KRX 먼저
     if fdr is not None:
         try:
             df = fdr.StockListing("KRX")
@@ -183,7 +213,6 @@ def get_krx_list():
                 return uniq
         except Exception as e:
             print(f"fdr KRX 실패: {e}")
-        # 2. KOSPI, KOSDAQ, KONEX 따로 받기
         try:
             combined = []
             for mkt in ["KOSPI", "KOSDAQ", "KONEX"]:
@@ -205,7 +234,6 @@ def get_krx_list():
                 return uniq
         except Exception as e:
             print(f"fdr 분리 실패: {e}")
-    # 3. KIND 직접 다운로드, fdr가 다 안 될 때
     print("KIND 직접 다운로드로 넘어갈게")
     all_out = []
     all_out.extend(_fetch_kind_market("stockMkt", "KOSPI"))
@@ -240,6 +268,7 @@ def get_kospi200_set():
     return set()
 
 def fetch_market_caps_batch(codes_suffix_list):
+    # 예비용, fdr 시총이 0인 종목만 야후에서 보충
     result = {}
     codes_suffix_list = [(c, s) for c, s in codes_suffix_list if is_valid_code(c)]
     for i in range(0, len(codes_suffix_list), BATCH_SIZE):
@@ -391,20 +420,20 @@ def fetch_120d_history(krx_list):
 def check_common_conditions(df, close, volume, market_cap):
     today_value = close * volume
     if today_value < COMMON_TODAY_VALUE_MIN:
-        return False, f"당일 거래대금 {int(today_value/100000000)}억 미달"
+        return False, "당일 거래대금"
     if volume < COMMON_TODAY_VOLUME_MIN:
-        return False, f"당일 거래량 {int(volume)}주 미달"
+        return False, "당일 거래량"
     if len(df) < 20:
         return False, "20일 데이터 부족"
     last20 = df.tail(20)
     avg20_vol = float(last20["Volume"].mean())
     avg20_val = float((last20["Close"] * last20["Volume"]).mean())
     if avg20_vol < COMMON_AVG20_VOLUME_MIN:
-        return False, f"20일 평균 거래량 {int(avg20_vol)}주 미달"
+        return False, "20일 평균 거래량"
     if avg20_val < COMMON_AVG20_VALUE_MIN:
-        return False, f"20일 평균 거래대금 {int(avg20_val/100000000)}억 미달"
+        return False, "20일 평균 거래대금"
     if market_cap < COMMON_MARCAP_MIN:
-        return False, f"시가총액 {int(market_cap/100000000)}억 미달"
+        return False, "시가총액"
     return True, "공통 통과"
 
 def calc_score_base(volume_ratio, change_rate):
@@ -639,12 +668,16 @@ def main():
     print(f"히스토리 확보: {len(hist_map)}개")
     if len(hist_map) < 1000:
         print("히스토리가 너무 적어. 야후가 막았을 수 있어. 5분 뒤 다시 돌려봐.")
-    codes_suffix = []
-    for x in krx_list:
-        code = x["code"]
-        sym = f"{code}{yahoo_suffix(code, x['market'])}"
-        codes_suffix.append((code, sym))
-    marcap_map = fetch_market_caps_batch(codes_suffix)
+    # 시총은 fdr꺼 먼저, 없는 것만 야후로 보충
+    marcap_map = {x["code"]: x.get("marcap_fdr", 0) for x in krx_list}
+    need_yahoo = [x for x in krx_list if marcap_map.get(x["code"], 0) == 0]
+    print(f"fdr 시총 0인 종목: {len(need_yahoo)}개, 야후로 보충 중")
+    if need_yahoo:
+        codes_suffix = [(x["code"], f"{x['code']}{yahoo_suffix(x['code'], x['market'])}") for x in need_yahoo]
+        yahoo_map = fetch_market_caps_batch(codes_suffix)
+        for code, cap in yahoo_map.items():
+            if cap > 0:
+                marcap_map[code] = cap
     print("시가총액 확보 완료")
     if len(kospi200) < 100:
         kospi_codes = [x["code"] for x in krx_list if x["market"] == "KOSPI"]
@@ -653,6 +686,9 @@ def main():
         print(f"KOSPI200 대체: 시총 상위 200개 KOSPI로 잡았어, {len(kospi200)}개")
     results = []
     excluded_common = 0
+    fail_reasons = {}
+    fail_examples = []
+    pattern_pass = 0
     for item in krx_list:
         code = item["code"]
         name = item["name"]
@@ -674,10 +710,17 @@ def main():
                 found = r5
         if found is None:
             continue
+        pattern_pass += 1
         marcap = marcap_map.get(code, 0)
         ok, why = check_common_conditions(df, close, volume, marcap)
         if not ok:
             excluded_common += 1
+            fail_reasons[why] = fail_reasons.get(why, 0) + 1
+            if len(fail_examples) < 5:
+                last20 = df.tail(20)
+                avg20_vol = float(last20["Volume"].mean())
+                avg20_val = float((last20["Close"] * last20["Volume"]).mean())
+                fail_examples.append(f"{name} ({code}) {found['pattern']} 탈락:{why} 오늘대금 {int(close*volume/100000000)}억 오늘량 {int(volume)}주 20일량 {int(avg20_vol)}주 20일대금 {int(avg20_val/100000000)}억 시총 {int(marcap/100000000)}억")
             continue
         change_rate = found["change_rate"]
         results.append({
@@ -695,6 +738,10 @@ def main():
             "today_volume": int(volume),
             "marcap": int(marcap),
         })
+    print(f"패턴 통과: {pattern_pass}개")
+    print(f"공통 탈락 사유: {fail_reasons}")
+    for ex in fail_examples:
+        print(f"탈락 예시: {ex}")
     results = sorted(results, key=lambda x: x["score"], reverse=True)
     final_codes = [r["code"] for r in results]
     name_fix = fetch_korean_name_batch(final_codes)
