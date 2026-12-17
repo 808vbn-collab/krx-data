@@ -1096,5 +1096,77 @@
         "marcap": 372862045500
       }
     ]
+  },
+  {
+    "date": "2026-12-17",
+    "counts": {
+      "P1": 1,
+      "P2": 0,
+      "P3": 1,
+      "P4": 0,
+      "P5": 2
+    },
+    "stocks": [
+      {
+        "code": "000810",
+        "name": "삼성화재",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 73,
+        "reason": "KOSPI200 엔벨로프 하단 486765원 터치 후 반전 양봉, 거래량 1.21배",
+        "close": 562000,
+        "change_rate": 8.49,
+        "volume_ratio": 1.21,
+        "is_kospi200": true,
+        "today_value": 73621438000,
+        "today_volume": 130999,
+        "marcap": 24868642461000
+      },
+      {
+        "code": "090710",
+        "name": "휴림로봇",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 72,
+        "reason": "쌍바닥 저점 차이 0.83%, 봉우리 34.6% 상승 후 목선 3% 돌파, 거래량 1.93배",
+        "close": 7490,
+        "change_rate": 7.31,
+        "volume_ratio": 1.93,
+        "is_kospi200": false,
+        "today_value": 103977722940,
+        "today_volume": 13882206,
+        "marcap": 894790677260
+      },
+      {
+        "code": "004170",
+        "name": "신세계",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 64,
+        "reason": "KOSPI200 엔벨로프 하단 236587원 터치 후 반전 양봉, 거래량 1.16배",
+        "close": 252000,
+        "change_rate": 4.78,
+        "volume_ratio": 1.16,
+        "is_kospi200": true,
+        "today_value": 23106384000,
+        "today_volume": 91692,
+        "marcap": 2380185612000
+      },
+      {
+        "code": "100250",
+        "name": "진양홀딩스",
+        "pattern": "P1",
+        "pattern_name": "횡보 후 장대양봉",
+        "score": 54,
+        "reason": "30일 박스 11.6% 횡보 후 장대양봉 돌파, 거래량 4.11배 (횡보 14 + 양봉 17 + 거래량 21)",
+        "close": 3230,
+        "change_rate": 5.38,
+        "volume_ratio": 4.11,
+        "is_kospi200": false,
+        "today_value": 2308852450,
+        "today_volume": 714815,
+        "marcap": 201924000000
+      }
+    ]
   }
 ]
