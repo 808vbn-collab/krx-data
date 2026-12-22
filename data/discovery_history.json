@@ -1642,5 +1642,137 @@
         "marcap": 5289288056800
       }
     ]
+  },
+  {
+    "date": "2026-12-22",
+    "counts": {
+      "P1": 0,
+      "P2": 3,
+      "P3": 3,
+      "P4": 0,
+      "P5": 2
+    },
+    "stocks": [
+      {
+        "code": "053580",
+        "name": "웹케시",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 94,
+        "reason": "30일 고점 8460원 돌파 후 3~5일 눌림 저가 9060원 지지, 5일선 터치, 5일선 재돌파, 거래량 4.30배",
+        "close": 10080,
+        "change_rate": 7.35,
+        "volume_ratio": 4.3,
+        "is_kospi200": false,
+        "today_value": 38947013280,
+        "today_volume": 3863791,
+        "marcap": 129285271280
+      },
+      {
+        "code": "038290",
+        "name": "마크로젠",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 92,
+        "reason": "30일 고점 12280원 돌파 후 3~5일 눌림 저가 12400원 지지, 5일선+10일선 터치, 5일선 재돌파, 거래량 9.71배",
+        "close": 21650,
+        "change_rate": 14.01,
+        "volume_ratio": 9.71,
+        "is_kospi200": false,
+        "today_value": 66762278200,
+        "today_volume": 3083708,
+        "marcap": 228753540000
+      },
+      {
+        "code": "389030",
+        "name": "지니너스",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 92,
+        "reason": "30일 고점 1786원 돌파 후 3~5일 눌림 저가 1843원 지지, 5일선+10일선 터치, 5일선 재돌파, 거래량 3.96배",
+        "close": 2865,
+        "change_rate": 2.14,
+        "volume_ratio": 3.96,
+        "is_kospi200": false,
+        "today_value": 8732502810,
+        "today_volume": 3047994,
+        "marcap": 110101397445
+      },
+      {
+        "code": "950200",
+        "name": "소마젠",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 79,
+        "reason": "쌍바닥 저점 차이 1.32%, 봉우리 34.3% 상승 후 목선 3% 돌파, 거래량 11.58배",
+        "close": 4010,
+        "change_rate": 17.42,
+        "volume_ratio": 11.58,
+        "is_kospi200": false,
+        "today_value": 14343745940,
+        "today_volume": 3576994,
+        "marcap": 77136572530
+      },
+      {
+        "code": "461030",
+        "name": "아이엠비디엑스",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 69,
+        "reason": "쌍바닥 저점 차이 0.50%, 봉우리 20.8% 상승 후 목선 3% 돌파, 거래량 23.30배",
+        "close": 4295,
+        "change_rate": 20.65,
+        "volume_ratio": 23.3,
+        "is_kospi200": false,
+        "today_value": 9229426715,
+        "today_volume": 2148877,
+        "marcap": 64576999085
+      },
+      {
+        "code": "079550",
+        "name": "LIG디펜스앤에어로스페이스",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 66,
+        "reason": "KOSPI200 엔벨로프 하단 381172원 터치 후 반전 양봉, 거래량 1.85배",
+        "close": 430000,
+        "change_rate": 2.75,
+        "volume_ratio": 1.85,
+        "is_kospi200": true,
+        "today_value": 101506660000,
+        "today_volume": 236062,
+        "marcap": 9515000000000
+      },
+      {
+        "code": "012450",
+        "name": "한화에어로스페이스",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 60,
+        "reason": "KOSPI200 엔벨로프 하단 618075원 터치 후 반전 양봉, 거래량 1.05배",
+        "close": 726000,
+        "change_rate": 3.86,
+        "volume_ratio": 1.05,
+        "is_kospi200": true,
+        "today_value": 109786446000,
+        "today_volume": 151221,
+        "marcap": 37435029126000
+      },
+      {
+        "code": "056360",
+        "name": "코위버",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 49,
+        "reason": "쌍바닥 저점 차이 1.78%, 봉우리 21.3% 상승 후 목선 3% 돌파, 거래량 2.09배",
+        "close": 9590,
+        "change_rate": 9.98,
+        "volume_ratio": 2.09,
+        "is_kospi200": false,
+        "today_value": 21299581800,
+        "today_volume": 2221020,
+        "marcap": 94147248000
+      }
+    ]
   }
 ]
