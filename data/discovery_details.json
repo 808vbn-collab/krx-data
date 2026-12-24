@@ -1713,5 +1713,115 @@
         "marcap": 89052912000
       }
     ]
+  },
+  {
+    "date": "2026-12-25",
+    "stocks": [
+      {
+        "code": "000700",
+        "name": "유수홀딩스",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 73,
+        "reason": "30일 고점 10640원 돌파 후 3~5일 눌림 저가 12830원 지지, 5일선 터치, 5일선 재돌파, 거래량 1.93배",
+        "close": 12850,
+        "change_rate": 0.0,
+        "volume_ratio": 1.93,
+        "is_kospi200": false,
+        "today_value": 7759858000,
+        "today_volume": 603880,
+        "marcap": 334637284200
+      },
+      {
+        "code": "081660",
+        "name": "미스토홀딩스",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 69,
+        "reason": "KOSPI200 엔벨로프 하단 28935원 터치 후 반전 양봉, 거래량 1.48배",
+        "close": 32400,
+        "change_rate": 7.46,
+        "volume_ratio": 1.48,
+        "is_kospi200": true,
+        "today_value": 7244704800,
+        "today_volume": 223602,
+        "marcap": 1701593472000
+      },
+      {
+        "code": "950200",
+        "name": "소마젠",
+        "pattern": "P3",
+        "pattern_name": "쌍바닥 형성 후 상승",
+        "score": 65,
+        "reason": "쌍바닥 저점 차이 1.32%, 봉우리 34.3% 상승 후 목선 3% 돌파, 거래량 2.02배",
+        "close": 4180,
+        "change_rate": 4.24,
+        "volume_ratio": 2.02,
+        "is_kospi200": false,
+        "today_value": 4110152200,
+        "today_volume": 983290,
+        "marcap": 78290735710
+      },
+      {
+        "code": "048430",
+        "name": "유라테크",
+        "pattern": "P1",
+        "pattern_name": "횡보 후 장대양봉",
+        "score": 65,
+        "reason": "30일 박스 19.7% 횡보 후 장대양봉 돌파, 거래량 122.20배 (횡보 0 + 양봉 35 + 거래량 30)",
+        "close": 5830,
+        "change_rate": 13.2,
+        "volume_ratio": 122.2,
+        "is_kospi200": false,
+        "today_value": 11225064510,
+        "today_volume": 1925397,
+        "marcap": 65548800000
+      },
+      {
+        "code": "111770",
+        "name": "영원무역",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 56,
+        "reason": "KOSPI200 엔벨로프 하단 62847원 터치 후 반전 양봉, 거래량 1.01배",
+        "close": 72700,
+        "change_rate": 5.67,
+        "volume_ratio": 1.01,
+        "is_kospi200": true,
+        "today_value": 5661367100,
+        "today_volume": 77873,
+        "marcap": 3177021624000
+      },
+      {
+        "code": "047810",
+        "name": "한국항공우주",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 49,
+        "reason": "KOSPI200 엔벨로프 하단 93969원 터치 후 반전 양봉, 거래량 1.50배",
+        "close": 109400,
+        "change_rate": 2.72,
+        "volume_ratio": 1.5,
+        "is_kospi200": true,
+        "today_value": 41050162000,
+        "today_volume": 375230,
+        "marcap": 10615039152300
+      },
+      {
+        "code": "013120",
+        "name": "동원개발",
+        "pattern": "P1",
+        "pattern_name": "횡보 후 장대양봉",
+        "score": 27,
+        "reason": "30일 박스 17.9% 횡보 후 장대양봉 돌파, 거래량 2.85배 (횡보 3 + 양봉 14 + 거래량 9)",
+        "close": 2185,
+        "change_rate": 4.55,
+        "volume_ratio": 2.85,
+        "is_kospi200": false,
+        "today_value": 2193036430,
+        "today_volume": 1003678,
+        "marcap": 194783374500
+      }
+    ]
   }
 ]
