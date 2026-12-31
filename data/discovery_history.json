@@ -2192,5 +2192,107 @@
         "marcap": 16526207676000
       }
     ]
+  },
+  {
+    "date": "2027-01-01",
+    "counts": {
+      "P1": 0,
+      "P2": 4,
+      "P3": 0,
+      "P4": 0,
+      "P5": 2
+    },
+    "stocks": [
+      {
+        "code": "950200",
+        "name": "소마젠",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 96,
+        "reason": "30일 고점 3415원 돌파 후 3~5일 눌림 저가 3755원 지지, 5일선 터치, 5일선 재돌파, 거래량 3.61배",
+        "close": 8740,
+        "change_rate": 29.87,
+        "volume_ratio": 3.61,
+        "is_kospi200": false,
+        "today_value": 28695631220,
+        "today_volume": 3283253,
+        "marcap": 168123103220
+      },
+      {
+        "code": "058970",
+        "name": "엠로",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 94,
+        "reason": "30일 고점 14860원 돌파 후 3~5일 눌림 저가 16060원 지지, 5일선+10일선 터치, 5일선 재돌파, 거래량 17.36배",
+        "close": 21200,
+        "change_rate": 26.95,
+        "volume_ratio": 17.36,
+        "is_kospi200": false,
+        "today_value": 42860697200,
+        "today_volume": 2021731,
+        "marcap": 262091232800
+      },
+      {
+        "code": "450080",
+        "name": "에코프로머티",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 87,
+        "reason": "KOSPI200 엔벨로프 하단 28048원 터치 후 반전 양봉, 거래량 12.49배",
+        "close": 39850,
+        "change_rate": 18.42,
+        "volume_ratio": 12.49,
+        "is_kospi200": true,
+        "today_value": 115709336700,
+        "today_volume": 2903622,
+        "marcap": 2821932719500
+      },
+      {
+        "code": "475960",
+        "name": "토모큐브",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 83,
+        "reason": "30일 고점 32550원 돌파 후 3~5일 눌림 저가 38000원 지지, 5일선 터치, 5일선 재돌파, 거래량 1.69배",
+        "close": 46650,
+        "change_rate": 6.39,
+        "volume_ratio": 1.69,
+        "is_kospi200": false,
+        "today_value": 10077472950,
+        "today_volume": 216023,
+        "marcap": 628663517100
+      },
+      {
+        "code": "041920",
+        "name": "메디아나",
+        "pattern": "P2",
+        "pattern_name": "전고점 돌파 후 N자형 상승",
+        "score": 81,
+        "reason": "30일 고점 7810원 돌파 후 3~5일 눌림 저가 7810원 지지, 5일선 터치, 5일선 재돌파, 거래량 2.43배",
+        "close": 9850,
+        "change_rate": 6.14,
+        "volume_ratio": 2.43,
+        "is_kospi200": false,
+        "today_value": 4296875350,
+        "today_volume": 436231,
+        "marcap": 183192496550
+      },
+      {
+        "code": "003670",
+        "name": "포스코퓨처엠",
+        "pattern": "P5",
+        "pattern_name": "엔벨로프 하단 반등",
+        "score": 57,
+        "reason": "KOSPI200 엔벨로프 하단 162612원 터치 후 반전 양봉, 거래량 1.40배",
+        "close": 185800,
+        "change_rate": 3.45,
+        "volume_ratio": 1.4,
+        "is_kospi200": true,
+        "today_value": 73419427400,
+        "today_volume": 395153,
+        "marcap": 16526207676000
+      }
+    ]
   }
 ]
